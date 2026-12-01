@@ -21,7 +21,8 @@ import WorkspaceErrorBoundary from '@/modules/project-workspace/WorkspaceErrorBo
 import WorkspaceSplitView from '@/modules/project-workspace/WorkspaceSplitView';
 import WorkspaceProjectTabs from '@/modules/project-workspace/WorkspaceProjectTabs';
 import { useSplitLayout } from '@/modules/project-workspace/hooks/useSplitLayout';
-import { useProjectCommandState } from '@/modules/project-workspace/context/ProjectsStateContext';
+import { useProjectCommandState, useProjectSidebarState } from '@/modules/project-workspace/context/ProjectsStateContext';
+import { useBackgroundSessionIdSet, useBusySessionIdSet } from '@/shared/context/SessionProtectionContext';
 
 const SPLIT_PANE_TABS = new Set<AppTab>(['chat', 'shell', 'files', 'git']);
 const isSplitPaneTab = (tab: AppTab): tab is SplitPaneTab => SPLIT_PANE_TABS.has(tab);
@@ -83,6 +84,9 @@ function WorkspaceMain({
   const shouldShowTasksTab = Boolean(tasksEnabled && isTaskMasterInstalled);
   const shouldShowBrowserTab = browserUseEnabled;
   const { handleNewSession } = useProjectCommandState();
+  const busySessionIds = useBusySessionIdSet();
+  const backgroundSessionIds = useBackgroundSessionIdSet();
+  const attentionSessionIds = useProjectSidebarState().sidebarSharedProps.attentionSessionIds;
   const { config: workConfig, isLoaded: isWorkConfigLoaded } = useWorkConfig(selectedProject?.fullPath || selectedProject?.path);
   const shouldShowWorkTab = Boolean(workConfig);
   const workBadge = useWorkBadge(selectedProject?.fullPath || selectedProject?.path, shouldShowWorkTab, activeTab === 'work');
@@ -359,11 +363,14 @@ function WorkspaceMain({
           {shouldShowTasksTab && <TaskMasterPanel isVisible={activeTab === 'tasks'} />}
 
           {activeTab === 'overview' && (
-            <div className="h-full overflow-hidden">
+            <div className="h-full min-w-0 overflow-hidden">
               <SessionsOverview
                 key={selectedProject?.projectId ?? 'none'}
                 project={selectedProject}
                 isVisible={activeTab === 'overview'}
+                busySessionIds={busySessionIds}
+                backgroundSessionIds={backgroundSessionIds}
+                attentionSessionIds={attentionSessionIds}
                 onOpenSession={(sessionId) => {
                   setActiveTab('chat');
                   onNavigateToSession(sessionId);

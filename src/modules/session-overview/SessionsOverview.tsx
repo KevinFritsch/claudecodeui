@@ -1,4 +1,4 @@
-import { GitPullRequest, Hash, Loader2, MessageSquare, Plus, Search, Ticket, X, ListTodo } from 'lucide-react';
+import { BellRing, GitPullRequest, Hash, Loader2, MessageSquare, Plus, Search, Ticket, X, ListTodo } from 'lucide-react';
 import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { statusDotClass } from '@/modules/work';
@@ -9,6 +9,12 @@ import { fetchSessionCards, modelLabel, type SessionCard, type SessionWorkItem }
 type Props = {
   project: Project | null;
   isVisible: boolean;
+  /** Sessions with a run in flight (the sidebar's spinner). */
+  busySessionIds: ReadonlySet<string>;
+  /** Sessions with only background tasks running (purple dot). */
+  backgroundSessionIds: ReadonlySet<string>;
+  /** Sessions waiting on you (amber dot). */
+  attentionSessionIds: ReadonlySet<string>;
   onOpenSession: (sessionId: string) => void;
   onStartNewSession: () => void;
 };
@@ -77,15 +83,37 @@ function WorkChips({ items }: { items: SessionWorkItem[] }) {
 
 const MATCH_LABEL = { title: 'title / linked item', user: 'your message', assistant: "Claude's reply" } as const;
 
-function Card({ card, words, onOpen }: { card: SessionCard; words: string[]; onOpen: () => void }) {
+type LiveState = 'running' | 'background' | 'attention' | null;
+
+function LiveBadge({ state }: { state: LiveState }) {
+  if (state === 'running') {
+    return <span className="inline-flex items-center gap-1 rounded bg-sky-500/15 px-1.5 py-0.5 font-medium text-sky-600 dark:text-sky-400"><Loader2 className="h-3 w-3 animate-spin" />Running</span>;
+  }
+  if (state === 'attention') {
+    return <span className="inline-flex items-center gap-1 rounded bg-amber-500/15 px-1.5 py-0.5 font-medium text-amber-600 dark:text-amber-400"><BellRing className="h-3 w-3" />Needs you</span>;
+  }
+  if (state === 'background') {
+    return <span className="inline-flex items-center gap-1 rounded bg-violet-500/15 px-1.5 py-0.5 font-medium text-violet-600 dark:text-violet-400"><span className="h-1.5 w-1.5 rounded-full bg-violet-500" />Background</span>;
+  }
+  return null;
+}
+
+const LIVE_RING: Record<Exclude<LiveState, null>, string> = {
+  running: 'border-sky-500/60 ring-1 ring-sky-500/30',
+  attention: 'border-amber-500/60 ring-1 ring-amber-500/30',
+  background: 'border-violet-500/50',
+};
+
+function Card({ card, words, live, onOpen }: { card: SessionCard; words: string[]; live: LiveState; onOpen: () => void }) {
   const model = modelLabel(card.model);
   return (
     <button
       type="button"
       onClick={onOpen}
-      className="group flex h-full min-w-0 flex-col gap-2 rounded-xl border border-border bg-card p-3 text-left shadow-sm transition hover:border-primary/50 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className={`group flex h-full min-w-0 flex-col gap-2 rounded-xl border ${live ? LIVE_RING[live] : 'border-border'} bg-card p-3 text-left shadow-sm transition hover:border-primary/50 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
     >
       <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <LiveBadge state={live} />
         {model && <span className="rounded bg-primary/10 px-1.5 py-0.5 font-medium text-primary">{model}</span>}
         {card.provider !== 'claude' && <span className="rounded bg-muted px-1.5 py-0.5">{card.provider}</span>}
         <span className="inline-flex items-center gap-0.5" title={`${card.userTurns} messages from you`}>
@@ -144,7 +172,7 @@ function SkeletonCard() {
  * Kvn: the project's recent sessions as cards (title, last exchange, model,
  * linked Jira / Slack / PRs), with a search through everything said in them.
  */
-export default function SessionsOverview({ project, isVisible, onOpenSession, onStartNewSession }: Props) {
+export default function SessionsOverview({ project, isVisible, busySessionIds, backgroundSessionIds, attentionSessionIds, onOpenSession, onStartNewSession }: Props) {
   const projectId = project?.projectId ?? null;
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
@@ -153,6 +181,14 @@ export default function SessionsOverview({ project, isVisible, onOpenSession, on
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+
+  const liveOf = (id: string): LiveState => (attentionSessionIds.has(id)
+    ? 'attention'
+    : busySessionIds.has(id) && !backgroundSessionIds.has(id)
+      ? 'running'
+      : backgroundSessionIds.has(id) ? 'background' : null);
+  // Reload when a run starts or ends, so its card shows the newest exchange.
+  const liveKey = [...busySessionIds, ...attentionSessionIds].sort().join(',');
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(query.trim()), 250);
@@ -176,7 +212,7 @@ export default function SessionsOverview({ project, isVisible, onOpenSession, on
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [projectId, debounced, isVisible]);
+  }, [projectId, debounced, isVisible, liveKey]);
 
   useEffect(() => {
     if (!isVisible) return;
@@ -195,7 +231,7 @@ export default function SessionsOverview({ project, isVisible, onOpenSession, on
   const words = useMemo(() => debounced.toLowerCase().split(/\s+/).filter(Boolean), [debounced]);
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-background">
+    <div className="flex h-full w-full min-w-0 flex-col overflow-hidden bg-background">
       <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-3">
         <div className="relative min-w-48 flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -232,7 +268,7 @@ export default function SessionsOverview({ project, isVisible, onOpenSession, on
       <div className="min-h-0 flex-1 overflow-y-auto p-4">
         {error && <div className="mb-3 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">{error}</div>}
         {!cards && !error && (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">
             {Array.from({ length: 8 }, (_, i) => <SkeletonCard key={i} />)}
           </div>
         )}
@@ -241,11 +277,33 @@ export default function SessionsOverview({ project, isVisible, onOpenSession, on
             {words.length ? `No session mentions “${debounced}”.` : 'No sessions in this project yet.'}
           </div>
         )}
-        {cards && cards.length > 0 && (
-          <div className={`grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 ${loading ? 'opacity-70' : ''}`}>
-            {cards.map((card) => <Card key={card.id} card={card} words={words} onOpen={() => onOpenSession(card.id)} />)}
-          </div>
-        )}
+        {cards && cards.length > 0 && (() => {
+          const live = cards.filter((card) => liveOf(card.id));
+          const rest = cards.filter((card) => !liveOf(card.id));
+          const grid = (list: SessionCard[]) => (
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,19rem),1fr))] gap-3">
+              {list.map((card) => <Card key={card.id} card={card} words={words} live={liveOf(card.id)} onOpen={() => onOpenSession(card.id)} />)}
+            </div>
+          );
+          return (
+            <div className={`space-y-5 ${loading && !live.length ? 'opacity-70' : ''}`}>
+              {live.length > 0 && (
+                <section>
+                  <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-sky-500" /> Running now · {live.length}
+                  </h3>
+                  {grid(live)}
+                </section>
+              )}
+              {rest.length > 0 && (
+                <section>
+                  {live.length > 0 && <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recent</h3>}
+                  {grid(rest)}
+                </section>
+              )}
+            </div>
+          );
+        })()}
       </div>
     </div>
   );
