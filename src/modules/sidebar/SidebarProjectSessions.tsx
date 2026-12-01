@@ -8,6 +8,7 @@ import { requestSessionPlacement } from '@/shared/sessionPlacement';
 import type { LLMProvider, Project, ProjectSession, SessionWithProvider, SidebarSessionSelection } from '@/shared/types';
 import SidebarSessionItem from '@/modules/sidebar/SidebarSessionItem';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
+import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 import { buildProjectSessionTree } from '@/modules/sidebar/utils/projectSessionTree';
 
 const FORK_INDENT_PX = 12;
@@ -16,6 +17,7 @@ const MAX_FORK_INDENT_DEPTH = 4;
 type SidebarProjectSessionsProps = {
   project: Project;
   isExpanded: boolean;
+  includeOffPagePins?: boolean;
   sessions: SessionWithProvider[];
   selectedSession: ProjectSession | null;
   initialSessionsLoaded: boolean;
@@ -72,6 +74,7 @@ function SessionListSkeleton() {
 export default function SidebarProjectSessions({
   project,
   isExpanded,
+  includeOffPagePins = true,
   sessions,
   selectedSession,
   initialSessionsLoaded,
@@ -103,7 +106,22 @@ export default function SidebarProjectSessions({
   t,
 }: SidebarProjectSessionsProps) {
   const isCompact = useCompactSidebar();
-  const treeRows = useMemo(() => buildProjectSessionTree(sessions, project.projectId), [sessions, project.projectId]);
+  const pins = useSessionPins();
+  const treeRows = useMemo(() => {
+    const projectPins = pins?.sessions.filter((pin) => pin.projectId === project.projectId) ?? [];
+    const loadedIds = new Set(sessions.map((session) => session.id));
+    const ancestors = new Map(sessions.flatMap((session) => session.forkAncestors ?? []).map((ancestor) => [ancestor.id, ancestor]));
+    // Include pins beyond the loaded page without changing page offsets or
+    // replacing loaded rows' fork metadata with the smaller pin summaries.
+    const offPagePins: SessionWithProvider[] = projectPins.filter((pin) => includeOffPagePins && !loadedIds.has(pin.sessionId)).map((pin) => ({
+      forkedFromSessionId: pin.forkedFromSessionId,
+      forkAncestors: pin.forkAncestors,
+      ...ancestors.get(pin.sessionId),
+      id: pin.sessionId, summary: pin.sessionTitle, __provider: pin.provider,
+      __projectId: project.projectId, lastActivity: pin.lastActivity ?? undefined,
+    }));
+    return buildProjectSessionTree([...sessions, ...offPagePins], project.projectId, projectPins.map((pin) => pin.sessionId));
+  }, [sessions, project.projectId, pins?.sessions, includeOffPagePins]);
   const selectedSessionId = selectedSession?.id ?? null;
   const targetAncestors = useMemo(() => {
     const parents = new Map(treeRows.map((row) => [row.session.id, row.parentId]));

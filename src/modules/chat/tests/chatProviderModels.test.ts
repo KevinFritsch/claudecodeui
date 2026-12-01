@@ -155,7 +155,7 @@ test('a Claude pick inside a session stays with that session, not the next new c
   await waitFor(() => assert.equal(result.current.providerModels.claude, 'claude-opus-5-5'));
 
   await act(async () => {
-    await result.current.selectProviderModel('claude', 'claude-fable-5-1', 'session-1');
+    await result.current.selectProviderModel('claude', 'claude-fable-5-1');
   });
   assert.equal(result.current.providerModels.claude, 'claude-opus-5-5', 'the new-chat model is untouched');
   assert.equal(localStorage.getItem('claude-model'), null, 'and nothing is remembered for later');
@@ -163,7 +163,7 @@ test('a Claude pick inside a session stays with that session, not the next new c
   // New chat: a pick applies to it, even if the composer still passes the old session id.
   rerender({ session: null });
   await act(async () => {
-    await result.current.selectProviderModel('claude', 'claude-sonnet-5-5', 'session-1');
+    await result.current.selectProviderModel('claude', 'claude-sonnet-5-5');
   });
   assert.equal(result.current.providerModels.claude, 'claude-sonnet-5-5');
 });

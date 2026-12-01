@@ -201,7 +201,7 @@ test('the composer offers exactly the declared levels for a selected custom mode
   assert.equal(result.current.provider, 'claude');
   // Claude picks are not read back from storage; pick it in this new chat.
   await act(async () => {
-    await result.current.selectProviderModel('claude', 'my-custom-model', null);
+    await result.current.selectProviderModel('claude', 'my-custom-model');
   });
   assert.equal(result.current.currentProviderModel, 'my-custom-model');
   assert.deepEqual(result.current.currentProviderEffortOptions, [{ value: 'low' }, { value: 'high' }]);

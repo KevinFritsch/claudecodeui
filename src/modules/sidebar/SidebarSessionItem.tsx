@@ -14,6 +14,8 @@ import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 import { requestSessionPlacement } from '@/shared/sessionPlacement';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
 import SessionOptions from '@/modules/sidebar/SessionOptions';
+import SessionPinButton from '@/modules/sidebar/SessionPinButton';
+import { useSessionPins } from '@/modules/sidebar/hooks/useSessionPins';
 
 type SidebarSessionItemProps = {
   project: Project;
@@ -77,6 +79,7 @@ function SidebarSessionItem({
   const isCompact = useCompactSidebar();
   const { getProjectColor } = useProjectColors();
   const projectColor = getProjectColor(project.projectId, project.displayName);
+  const pins = useSessionPins();
   const sessionView = createSessionViewModel(session, currentTime, t);
   const isSelected = selectedSession?.id === session.id;
   const compactSessionAge = formatCompactAge(sessionView.sessionTime, currentTime);
@@ -295,6 +298,10 @@ function SidebarSessionItem({
                 </div>
               )}
             </div>
+
+            {!isSelecting && (
+              <SessionPinButton sessionId={session.id} sessionName={sessionView.sessionName} t={t} />
+            )}
 
             {!isSelecting && (
               <button
@@ -521,8 +528,8 @@ function SidebarSessionItem({
           className={cn(
             buttonVariants({ variant: 'ghost' }),
             'h-auto w-full justify-start rounded-lg px-2 py-1.5 text-left font-normal transition-colors duration-150',
-            // Room for ⋯, and on hover for the quick actions next to it.
-            isSelecting ? 'pr-2' : 'pr-10 group-hover:pr-[7.75rem]',
+            // Room for ⋯ (and the pin when pinned), and on hover for the quick actions next to it.
+            isSelecting ? 'pr-2' : pins?.pinnedIds.has(session.id) ? 'pr-[4.25rem] group-hover:pr-[9.5rem]' : 'pr-10 group-hover:pr-[9.5rem]',
             isSelected ? 'bg-accent hover:bg-accent' : 'hover:bg-accent/50',
             isChecked && 'bg-primary/10',
           )}
