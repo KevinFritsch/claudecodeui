@@ -7,7 +7,7 @@ import test from 'node:test';
 
 import { closeConnection, initializeDatabase, sessionsDb } from '@/modules/database/index.js';
 import { ClaudeSessionsProvider } from '@/modules/providers/list/claude/claude-sessions.provider.js';
-import { ClaudeSessionSynchronizer } from '@/modules/providers/list/claude/claude-session-synchronizer.provider.js';
+import { ClaudeSessionSynchronizer, isScratchPath } from '@/modules/providers/list/claude/claude-session-synchronizer.provider.js';
 import { buildLookupMap, extractFirstValidJsonlData } from '@/shared/utils.js';
 
 async function withIsolatedDatabase(runTest: () => void | Promise<void>): Promise<void> {
@@ -2284,5 +2284,42 @@ test('extractFirstValidJsonlData closes the file stream on the no-match path', {
   } finally {
     (nodeFs as { createReadStream: typeof nodeFs.createReadStream }).createReadStream = originalCreateReadStream;
     await rm(tempRoot, { recursive: true, force: true });
+  }
+});
+
+// ---------------------------------------------------------------------------
+// Kvn: transcripts that are not worth a sidebar entry
+// ---------------------------------------------------------------------------
+
+test('isScratchPath matches temp roots only, not projects under them', () => {
+  assert.equal(isScratchPath('/tmp'), true);
+  assert.equal(isScratchPath('/tmp/'), true);
+  assert.equal(isScratchPath('/var/tmp'), true);
+  assert.equal(isScratchPath('/tmp/some-clone'), false);
+  assert.equal(isScratchPath('/home/kvn/golfn'), false);
+});
+
+test('synchronizeFile skips a transcript that never got an assistant reply (claude /login)', { concurrency: false }, async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), 'claude-sync-noreply-'));
+  const workspacePath = path.join(tmp, 'workspace');
+  await mkdir(workspacePath, { recursive: true });
+  const restoreHomeDir = patchHomeDir(tmp);
+
+  try {
+    await mkdir(path.join(tmp, '.claude'), { recursive: true });
+    await writeFile(path.join(tmp, '.claude', 'history.jsonl'), '', 'utf8');
+    await writeSessionJsonl(workspacePath, 'test-session-1.jsonl', [
+      JSON.stringify({ type: 'last-prompt', lastPrompt: '/login', sessionId: 'test-session-1' }),
+    ]);
+
+    await withIsolatedDatabase(async () => {
+      const synchronizer = new ClaudeSessionSynchronizer();
+      const result = await synchronizer.synchronizeFile(path.join(workspacePath, 'test-session-1.jsonl'));
+      assert.equal(result, null);
+      assert.equal(sessionsDb.getSessionById('test-session-1'), null);
+    });
+  } finally {
+    restoreHomeDir();
+    await rm(tmp, { recursive: true, force: true });
   }
 });

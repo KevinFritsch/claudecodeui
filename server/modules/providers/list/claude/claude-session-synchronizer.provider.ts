@@ -12,6 +12,14 @@ import {
 } from '@/shared/utils.js';
 import type { IProviderSessionSynchronizer } from '@/shared/interfaces.js';
 
+const SCRATCH_ROOTS = [...new Set(['/tmp', '/var/tmp', os.tmpdir()].map((dir) => path.resolve(dir)))];
+
+/**
+ * Kvn: true when the cwd is a temp root itself (`/tmp`). Only the root: a
+ * repo cloned under /tmp/<name> is still a real project.
+ */
+export const isScratchPath = (projectPath: string): boolean => SCRATCH_ROOTS.includes(path.resolve(projectPath));
+
 type ParsedSession = {
   sessionId: string;
   projectPath: string;
@@ -159,7 +167,17 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
       };
     }
 
-    let sessionName = await this.extractSessionTitle(filePath, parsed.sessionId);
+    const { title, hasAssistantReply } = await this.scanTranscript(filePath, parsed.sessionId);
+
+    // Kvn: transcripts nobody opened in the app and that never got a reply
+    // (`claude /login` in some folder) or that ran in a scratch dir (a one-off
+    // `claude -p` from /tmp) are not sessions worth listing. Each one used to
+    // add a sidebar project of its own. Known rows are left alone.
+    if (!existingSession && (!hasAssistantReply || isScratchPath(parsed.projectPath))) {
+      return null;
+    }
+
+    let sessionName = title;
     if (!sessionName) {
       sessionName = nameMap.get(parsed.sessionId);
     }
@@ -180,10 +198,11 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
    *
    * Returns undefined on a missing or unreadable file so sync can continue.
    */
-  private async extractSessionTitle(
+  private async scanTranscript(
     filePath: string,
     sessionId: string
-  ): Promise<string | undefined> {
+  ): Promise<{ title: string | undefined; hasAssistantReply: boolean }> {
+    let hasAssistantReply = false;
     try {
       const content = await readFile(filePath, 'utf8');
       const lines = content.split(/\r?\n/);
@@ -209,6 +228,11 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
         const eventType = typeof data.type === 'string' ? data.type : undefined;
         const eventSessionId = typeof data.sessionId === 'string' ? data.sessionId : undefined;
 
+        if (eventType === 'assistant') {
+          hasAssistantReply = true;
+          continue;
+        }
+
         if (eventSessionId !== sessionId) {
           continue;
         }
@@ -231,11 +255,12 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
         }
       }
 
-      return foundCustomTitle || foundAiTitle || foundLastPrompt;
+      return { title: foundCustomTitle || foundAiTitle || foundLastPrompt, hasAssistantReply };
     } catch {
-      // Ignore missing/unreadable files so sync can continue.
+      // Ignore missing/unreadable files so sync can continue; an unreadable
+      // file counts as having a reply so a known-good session is not dropped.
     }
 
-    return undefined;
+    return { title: undefined, hasAssistantReply: true };
   }
 }
