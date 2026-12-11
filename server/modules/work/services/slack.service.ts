@@ -8,6 +8,7 @@
  * call; answered messages are remembered so only open ones are re-checked.
  */
 
+import { answeredService } from './answered.service.js';
 import { EMOJI_SHORTCODES } from './emoji-shortcodes.js';
 import type { WorkSecrets } from './work-config.service.js';
 
@@ -243,8 +244,10 @@ export async function listOpenMentions(secrets: WorkSecrets, config: SlackProjec
     candidates.push(m);
   }
 
+  const closedHere = answeredService.keys();
   const results = await mapLimit(candidates, 6, async (match): Promise<SlackMention | null> => {
     const id = `${match.channel.id}:${match.ts}`;
+    if (closedHere.has(id)) return null;
     const threadTs = new URL(match.permalink).searchParams.get('thread_ts') ?? match.ts;
     let state = stateCache.get(id);
     if (!state || (state.state === 'open' && Date.now() - state.checkedAt > OPEN_RECHECK_MS)) {
@@ -329,6 +332,7 @@ export async function markDone(secrets: WorkSecrets, id: string, name = 'white_c
 
 /** Kvn: closes the other messages of a grouped conversation once its newest one was answered. */
 export function markAnsweredLocally(ids: string[]): void {
+  answeredService.set(ids, true);
   for (const id of ids) {
     const cached = stateCache.get(id);
     stateCache.set(id, { myReactions: [], replyCount: 0, ...cached, state: 'answered', checkedAt: Date.now() });
@@ -337,6 +341,7 @@ export function markAnsweredLocally(ids: string[]): void {
 
 /** Kvn: reopens them (undo); the next refresh re-checks them against Slack. */
 export function forgetAnswered(ids: string[]): void {
+  answeredService.set(ids, false);
   for (const id of ids) stateCache.delete(id);
 }
 
