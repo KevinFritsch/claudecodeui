@@ -15,6 +15,7 @@ import { linksService, type WorkItemType } from './services/links.service.js';
 import { autoLinkPullRequests } from './services/pr-autolink.service.js';
 import { assetsForLinks, type WorkAsset } from './services/session-assets.service.js';
 import { resolvedService } from './services/resolved.service.js';
+import { latestSessionDraft, type SessionSlackDraft } from './services/session-slack-drafts.service.js';
 import { seenService } from './services/seen.service.js';
 import type { RemoteSnapshot } from './services/snapshot.service.js';
 import { draftSlackReply } from './services/ai-reply.service.js';
@@ -193,7 +194,7 @@ type SessionLinkView = {
    * Kvn: the linked message plus the open messages of its channel (the client
    * groups them into the conversation), and whether it is still waiting.
    */
-  slack?: { messages: SlackMention[]; waiting: boolean } | null;
+  slack?: { messages: SlackMention[]; waiting: boolean; draft?: SessionSlackDraft | null } | null;
 };
 
 /** What a session is attached to, resolved for display in its session bar. */
@@ -249,7 +250,16 @@ router.get('/session-links', asyncHandler(async (req: Request, res: Response) =>
         itemType: 'slack', itemKey: link.itemKey, label: mention ? `@${mention.author}` : 'Slack', title: mention?.text.slice(0, 200) ?? 'Slack message',
         url: mention?.permalink ?? null, status: waiting ? 'waiting' : 'answered', derived: false,
         slack: mention
-          ? { messages: [mention, ...mentions.filter((m) => m.channelId === mention.channelId && m.id !== mention.id)], waiting }
+          ? (() => {
+            const messages = [mention, ...mentions.filter((m) => m.channelId === mention.channelId && m.id !== mention.id)];
+            let draft: SessionSlackDraft | null = null;
+            try {
+              draft = latestSessionDraft(sessionId, mention.channelId, messages.flatMap((m) => [m.ts, m.threadTs]));
+            } catch (error) {
+              console.warn('[work] session draft scan failed', (error as Error).message);
+            }
+            return { messages, waiting, draft };
+          })()
           : null,
       });
     }

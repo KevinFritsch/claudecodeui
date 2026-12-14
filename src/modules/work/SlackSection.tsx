@@ -1,8 +1,8 @@
-import { AlertTriangle, Sparkles, Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, CornerDownLeft, ExternalLink, Eye, Hash, Loader2, Lock, MessageCircle, Reply, Send, SmilePlus, Undo2, Users, X } from 'lucide-react';
+import { AlertTriangle, Sparkles, Archive, ArchiveRestore, Check, ChevronDown, ChevronRight, CornerDownLeft, ExternalLink, Eye, FileText, Hash, Loader2, Lock, MessageCircle, Pencil, Reply, Send, SmilePlus, Undo2, Users, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 
 import { cn } from '@/shared/utils';
-import { workApi, type SlackMention } from '@/modules/work/api';
+import { workApi, type SessionDraft, type SlackMention } from '@/modules/work/api';
 import EmojiPicker, { recordEmojiUse } from '@/modules/work/EmojiPicker';
 import { useDelayedSend } from '@/modules/work/useDelayedSend';
 import { SessionButton, clip, type SessionActions, type SessionSeed } from '@/modules/work/SessionButton';
@@ -125,8 +125,11 @@ export function ConversationRow({
   onClosed,
   onReacted,
   isNew,
+  sessionDraft = null,
 }: {
   conversation: Conversation;
+  /** Kvn: a Slack draft the attached chat session saved for this conversation. */
+  sessionDraft?: SessionDraft | null;
   isNew: boolean;
   projectPath: string;
   /** Omitted inside a session (the item is already attached to it): hides "Start session". */
@@ -149,9 +152,12 @@ export function ConversationRow({
   const [pickerOpen, setPickerOpen] = useState(false);
   const [reactButton, setReactButton] = useState<HTMLButtonElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  // Kvn: while the session's draft is being edited, the reply goes where the draft was saved.
+  const [editingSessionDraft, setEditingSessionDraft] = useState(false);
 
   // DMs and group DMs are answered in the conversation; channels and threads in the thread.
-  const replyThreadTs = isThread ? latest.threadTs : (latest.channelKind === 'dm' || latest.channelKind === 'group') ? '' : latest.ts;
+  const defaultThreadTs = isThread ? latest.threadTs : (latest.channelKind === 'dm' || latest.channelKind === 'group') ? '' : latest.ts;
+  const replyThreadTs = editingSessionDraft && sessionDraft ? sessionDraft.threadTs ?? '' : defaultThreadTs;
   const replyWhere = replyThreadTs ? 'in the thread' : 'in the conversation';
   const hidden = showAll ? 0 : Math.max(0, messages.length - COLLAPSED_COUNT);
   const visible = messages.slice(hidden);
@@ -168,15 +174,20 @@ export function ConversationRow({
   }, [replying]);
 
   // Queued on the server: it still goes out if this view is left during the countdown.
-  const send = () => {
-    const text = draft.trim();
+  const sendText = (raw: string, threadTs: string) => {
+    const text = raw.trim();
     if (!text || delayed.active) return;
     setError(null);
     void delayed.start(
-      async (delayMs) => (await workApi.slackReply(projectPath, latest.id, replyThreadTs, text, otherIds, { delayMs, label: `Reply to ${latest.author}` })).pending,
+      async (delayMs) => (await workApi.slackReply(projectPath, latest.id, threadTs, text, otherIds, { delayMs, label: `Reply to ${latest.author}` })).pending,
       { onSent: () => onClosed(conversation, 'replied'), onFailed: (message) => setError(message) },
     );
   };
+  const send = () => sendText(draft, replyThreadTs);
+  const sendSessionDraft = () => {
+    if (sessionDraft) sendText(sessionDraft.text, sessionDraft.threadTs ?? '');
+  };
+  const showSessionDraft = Boolean(sessionDraft) && !replying;
 
   // Any reaction (on the newest message) answers the whole conversation, except 👀.
   const react = async (name: string, char: string | null) => {
@@ -237,6 +248,7 @@ export function ConversationRow({
       send();
     } else if (event.key === 'Escape') {
       setReplying(false);
+      setEditingSessionDraft(false);
     }
   };
 
@@ -297,6 +309,53 @@ export function ConversationRow({
           </ul>
         )}
 
+        {showSessionDraft && sessionDraft && (
+          <div className="mt-2 rounded-md border border-violet-500/40 bg-violet-500/5">
+            <div className="flex items-center gap-1.5 px-2.5 pt-1.5 text-[11px] text-violet-700 dark:text-violet-300">
+              <FileText className="h-3 w-3" />
+              <span className="font-medium">Draft from this session</span>
+              <span className="text-muted-foreground">· {slackTimeAgo(String(Date.parse(sessionDraft.createdAt) / 1000))} · {sessionDraft.threadTs ? 'in the thread' : 'in the conversation'}</span>
+            </div>
+            <p className="whitespace-pre-wrap break-words px-2.5 py-1.5 text-sm">{sessionDraft.text}</p>
+            <div className="flex items-center gap-2 border-t border-violet-500/20 px-2 py-1 text-[11px] text-muted-foreground">
+              {delayed.active && !delayed.sending ? (
+                <>
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  Sending in {delayed.secondsLeft}s · goes out even if you leave
+                  <button type="button" onClick={() => void delayed.cancel()} className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 font-medium text-foreground hover:bg-accent">
+                    <Undo2 className="h-3 w-3" /> Cancel
+                  </button>
+                </>
+              ) : delayed.active ? (
+                <><Loader2 className="h-3 w-3 animate-spin" /> Sending…</>
+              ) : (
+                <>
+                  <span className="truncate" title="Slack does not let apps delete drafts: once sent from here, remove the leftover draft in Slack.">Also saved in Slack's Drafts</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDraft(sessionDraft.text);
+                      setEditingSessionDraft(true);
+                      setAiMode(false);
+                      setReplying(true);
+                    }}
+                    className="ml-auto inline-flex items-center gap-1 rounded px-1.5 py-0.5 hover:bg-accent hover:text-foreground"
+                  >
+                    <Pencil className="h-3 w-3" /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={sendSessionDraft}
+                    className="inline-flex items-center gap-1 rounded bg-primary px-2 py-0.5 font-medium text-primary-foreground"
+                  >
+                    <Send className="h-3 w-3" /> Send draft
+                  </button>
+                </>
+              )}
+            </div>
+          </div>
+        )}
+
         {replying && (
           <div className="mt-2 rounded-md border border-border/70 bg-background focus-within:border-primary/60 focus-within:ring-1 focus-within:ring-primary/30">
             <textarea
@@ -335,7 +394,16 @@ export function ConversationRow({
               ) : (
                 <>
                   <CornerDownLeft className="h-3 w-3" /> posts {replyWhere} as you
-                  <button type="button" onClick={() => setReplying(false)} className="ml-auto rounded px-1.5 py-0.5 hover:bg-accent hover:text-foreground">Close</button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setReplying(false);
+                      setEditingSessionDraft(false);
+                    }}
+                    className="ml-auto rounded px-1.5 py-0.5 hover:bg-accent hover:text-foreground"
+                  >
+                    Close
+                  </button>
                   <button
                     type="button"
                     onClick={() => void draftWithAi()}
@@ -391,12 +459,21 @@ export function ConversationRow({
           {pickerOpen && <EmojiPicker anchor={reactButton} onPick={(name, char) => void react(name, char)} onClose={() => setPickerOpen(false)} />}
           {!replying && (
             <>
-              <button type="button" onClick={() => setReplying(true)} className={button} title={`Reply ${replyWhere}`}>
-                <Reply className="h-3 w-3" /> Reply
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingSessionDraft(false);
+                  setReplying(true);
+                }}
+                className={button}
+                title={sessionDraft ? 'Write something else instead of the draft' : `Reply ${replyWhere}`}
+              >
+                <Reply className="h-3 w-3" /> {sessionDraft ? 'Write another' : 'Reply'}
               </button>
               <button
                 type="button"
                 onClick={() => {
+                  setEditingSessionDraft(false);
                   setReplying(true);
                   setAiMode(true);
                   setDraft('');

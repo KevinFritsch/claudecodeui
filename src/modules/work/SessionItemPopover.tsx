@@ -272,6 +272,7 @@ function SlackPanel({ link, projectPath, onChanged }: { link: SessionLinkView; p
           conversation={conversation}
           isNew={false}
           projectPath={projectPath}
+          sessionDraft={link.slack?.waiting ? link.slack.draft ?? null : null}
           onClosed={(done, how, reaction) => {
             setClosed({ conversation: done, how, emoji: reaction?.char, name: reaction?.name });
             onChanged();

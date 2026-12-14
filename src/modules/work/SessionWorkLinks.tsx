@@ -1,4 +1,4 @@
-import { GitPullRequest, Hash, ListTodo, Loader2, MessageSquare, Plus, Search, Ticket, X } from 'lucide-react';
+import { FileText, GitPullRequest, Hash, ListTodo, Loader2, MessageSquare, Plus, Search, Ticket, X } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { cn } from '@/shared/utils';
@@ -115,6 +115,8 @@ export default function SessionWorkLinks({ projectPath, sessionId, compact = fal
         const id = `${link.itemType}:${link.itemKey}`;
         const hasActions = link.itemType !== 'pr';
         const isOpen = openItem?.id === id;
+        // Kvn: a Slack draft this session saved, still unsent.
+        const hasDraft = link.itemType === 'slack' && Boolean(link.slack?.waiting && link.slack.draft);
         const dot = link.itemType === 'jira'
           ? statusDotClass(link.status)
           : link.itemType === 'slack'
@@ -129,13 +131,14 @@ export default function SessionWorkLinks({ projectPath, sessionId, compact = fal
             {link.itemType === 'jira' && link.status && !compact && (
               <span className="hidden flex-shrink-0 text-[10px] uppercase tracking-wide text-muted-foreground lg:inline">{link.status}</span>
             )}
-            {dot && <span className={cn('h-1.5 w-1.5 flex-shrink-0 rounded-full', dot)} aria-hidden />}
+            {hasDraft && <FileText className="h-3 w-3 flex-shrink-0 text-violet-500" aria-label="Draft ready" />}
+            {dot && !hasDraft && <span className={cn('h-1.5 w-1.5 flex-shrink-0 rounded-full', dot)} aria-hidden />}
           </>
         );
         const hint = link.itemType === 'jira'
           ? `${link.title}${link.status ? ` · ${link.status}` : ''}\nClick to move it (QA, Done…)`
           : link.itemType === 'slack'
-            ? `${link.title}\nClick to mark done, react or reply`
+            ? `${link.title}\n${hasDraft ? 'Draft ready: click to send it or write another' : 'Click to mark done, react or reply'}`
             : `${link.title}${link.derived ? ' (from the linked Jira task)' : ''}`;
         return (
           <span

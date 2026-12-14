@@ -120,8 +120,11 @@ export type SessionLinkView = {
   /** The task itself, when it is still on the board. */
   jira?: JiraTask | null;
   /** The linked message plus the open messages of its channel, and whether it still waits on the user. */
-  slack?: { messages: SlackMention[]; waiting: boolean } | null;
+  slack?: { messages: SlackMention[]; waiting: boolean; draft?: SessionDraft | null } | null;
 };
+
+/** Kvn: a Slack draft the chat session saved (read from its transcript). */
+export type SessionDraft = { channelId: string; threadTs: string | null; text: string; createdAt: string; draftId: string | null };
 
 export type SourceResult<T> = { items: T; error: string | null; fetchedAt: string };
 
