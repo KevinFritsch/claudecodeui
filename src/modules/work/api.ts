@@ -39,6 +39,8 @@ export type JiraTask = {
   statusCategory: string;
   issueType: string;
   priority: string | null;
+  /** Kvn: position in Jira's priority list, 0 = most urgent; null when unknown. */
+  priorityRank?: number | null;
   updated: string;
   url: string;
   sprint: { name: string; state: 'active' | 'future' } | null;

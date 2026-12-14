@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 
 import { cn } from '@/shared/utils';
 import { workApi, type SessionLinkView, type SlackMention, type TodoStatus } from '@/modules/work/api';
-import { SprintBadge, StatusBadge } from '@/modules/work/JiraBadges';
+import { PriorityBadge, SprintBadge, StatusBadge } from '@/modules/work/JiraBadges';
 import { ConversationRow, groupConversations, type Conversation, type SlackClosedHow } from '@/modules/work/SlackSection';
 
 /**
@@ -170,7 +170,7 @@ function JiraPanel({
         {status ? <StatusBadge status={status} /> : <span className="rounded bg-muted px-1.5 py-px text-[10px] uppercase tracking-wide">Not on your board</span>}
         {task && <SprintBadge task={task} />}
         {task && <span>{task.issueType}</span>}
-        {task?.priority && task.priority !== 'Medium' && <span>· {task.priority}</span>}
+        {task && <PriorityBadge priority={task.priority} />}
       </div>
 
       <div className="mt-3 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Move to</div>

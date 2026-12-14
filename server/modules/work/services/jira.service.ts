@@ -17,6 +17,8 @@ export type JiraTask = {
   issueTypeIcon: string | null;
   priority: string | null;
   priorityIcon: string | null;
+  /** Kvn: position in the site's priority list, 0 = most urgent; null when unknown. */
+  priorityRank: number | null;
   updated: string;
   url: string;
   /** The active (or else upcoming) sprint the task is in; null means backlog. */
@@ -76,11 +78,30 @@ async function siteUrl(creds: JiraCredentials): Promise<string> {
   return siteUrlCache;
 }
 
+let priorityOrderCache: { names: string[]; at: number } | null = null;
+
+/**
+ * Kvn: the site's priorities, most urgent first, as Jira orders them (it has
+ * custom ones like "Ludicrous High", so no hardcoded list). Refreshed hourly;
+ * a failed fetch keeps the last list rather than breaking the task list.
+ */
+async function priorityOrder(creds: JiraCredentials): Promise<string[]> {
+  if (priorityOrderCache && Date.now() - priorityOrderCache.at < 3_600_000) return priorityOrderCache.names;
+  try {
+    const list = await jiraFetch<Array<{ name: string }>>(creds, '/priority');
+    priorityOrderCache = { names: list.map((p) => p.name), at: Date.now() };
+  } catch (error) {
+    console.warn('[work] jira priority list failed', (error as Error).message);
+    if (!priorityOrderCache) return [];
+  }
+  return priorityOrderCache!.names;
+}
+
 const quote = (value: string) => `"${value.replace(/"/g, '\\"')}"`;
 
 export async function listMyTasks(secrets: WorkSecrets, config: JiraProjectConfig): Promise<JiraTask[]> {
   const creds = credentials(secrets);
-  const site = await siteUrl(creds);
+  const [site, priorities] = await Promise.all([siteUrl(creds), priorityOrder(creds)]);
   const jql = [
     `project = ${quote(config.projectKey)}`,
     'assignee = currentUser()',
@@ -124,6 +145,10 @@ export async function listMyTasks(secrets: WorkSecrets, config: JiraProjectConfi
         issueTypeIcon: issue.fields.issuetype?.iconUrl ?? null,
         priority: issue.fields.priority?.name ?? null,
         priorityIcon: issue.fields.priority?.iconUrl ?? null,
+        priorityRank: (() => {
+          const index = issue.fields.priority ? priorities.indexOf(issue.fields.priority.name) : -1;
+          return index >= 0 ? index : null;
+        })(),
         updated: issue.fields.updated,
         url: `${site}/browse/${issue.key}`,
         sprint: pickSprint(sprints),

@@ -24,7 +24,7 @@ import { workApi, type JiraTask, type PullRequest, type Todo, type WorkConfig, t
 import { setPendingWorkLink } from '@/modules/work/pendingWorkLink';
 import { SessionButton, jiraSeed, prSeed, todoSeed, type SessionActions } from '@/modules/work/SessionButton';
 import WorkAssets from '@/modules/work/WorkAssets';
-import { SprintBadge, StatusBadge } from '@/modules/work/JiraBadges';
+import { PriorityBadge, SprintBadge, StatusBadge, priorityRankOf } from '@/modules/work/JiraBadges';
 import SlackSection from '@/modules/work/SlackSection';
 import PendingSends from '@/modules/work/PendingSends';
 import SlackCompose from '@/modules/work/SlackCompose';
@@ -265,6 +265,7 @@ function JiraTaskRow({
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
             <SprintBadge task={task} />
             <StatusBadge status={task.status} />
+            <PriorityBadge priority={task.priority} />
             <span>{task.issueType}</span>
             {task.carriedOverSprints > 0 && (
               <span
@@ -274,7 +275,6 @@ function JiraTaskRow({
                 · ↻ {task.carriedOverSprints} sprint{task.carriedOverSprints > 1 ? 's' : ''}
               </span>
             )}
-            {task.priority && task.priority !== 'Medium' && <span>· {task.priority}</span>}
             <span>· {timeAgo(task.updated)}</span>
             {pullRequests.map((pr) => (
               <a
@@ -419,12 +419,13 @@ function JiraSection({
   const groups = config.statuses.map((status) => ({
     status,
     collapsedByDefault: config.collapsedStatuses.some((s) => s.toLowerCase() === status.toLowerCase()),
-    // Current-sprint work first, then the next sprint, then backlog; newest first within each.
+    // Current-sprint work first, then the next sprint, then backlog; within each,
+    // Kvn: most urgent priority first, then newest.
     tasks: visibleTasks
       .filter((t) => t.status.toLowerCase() === status.toLowerCase())
       .sort((a, b) => {
         const rank = (t: JiraTask) => (t.sprint?.state === 'active' ? 0 : t.sprint ? 1 : 2);
-        return rank(a) - rank(b) || b.updated.localeCompare(a.updated);
+        return rank(a) - rank(b) || priorityRankOf(a) - priorityRankOf(b) || b.updated.localeCompare(a.updated);
       }),
   })).filter((g) => g.tasks.length > 0);
 
