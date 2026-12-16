@@ -5,7 +5,8 @@ import { useTranslation } from 'react-i18next';
 
 import { Tooltip, PillBar, Pill } from '@/shared/ui';
 import type { AppTab, SplitPaneTab } from '@/shared/types';
-import { usePlugins,PluginIcon } from '@/modules/plugins';
+import { getLocalizedPluginText } from '@/shared/utils';
+import { usePlugins, PluginIcon } from '@/modules/plugins';
 
 type WorkspaceTabsProps = {
   activeTab: AppTab;
@@ -81,7 +82,7 @@ export default function WorkspaceTabs({
   shouldShowWorkTab,
   workBadge = 0,
 }: WorkspaceTabsProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation(['common', 'settings']);
   const { plugins } = usePlugins();
 
   const sessionsTabDef: BuiltInTab = { kind: 'builtin', id: sessionsTab, labelKey: SESSIONS_TAB_LABEL, icon: MessagesSquare };
@@ -98,7 +99,7 @@ export default function WorkspaceTabs({
     .map((p) => ({
       kind: 'plugin',
       id: `plugin:${p.name}` as AppTab,
-      label: p.displayName,
+      label: getLocalizedPluginText(p, i18n).name,
       pluginName: p.name,
       iconFile: p.icon,
     }));
