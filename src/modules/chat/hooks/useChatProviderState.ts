@@ -60,7 +60,7 @@ const pickTargetFor = (session: ComposerSession | null, targetProvider: LLMProvi
  * make the next one Fable too). Other providers keep upstream's behaviour.
  */
 const NEW_CHAT_DEFAULTS: Partial<Record<LLMProvider, { model: string; effort: string }>> = {
-  claude: { model: 'claude-opus-5-5', effort: DEFAULT_EFFORT_VALUE },
+  claude: { model: 'claude-opus-5-6', effort: DEFAULT_EFFORT_VALUE },
 };
 
 /** How long a session load waits for that session's selection saves before reading anyway. */

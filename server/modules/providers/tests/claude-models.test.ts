@@ -15,6 +15,8 @@ const SESSION_ID = 'session-1';
 const PINNED_MODELS: ReadonlyArray<[id: string, defaultEffort: string | null, xhigh: boolean]> = [
   ['claude-fable-5-2', 'high', true],
   ['claude-fable-5-1', 'high', true],
+  ['claude-opus-5-6', 'high', true],
+  ['claude-opus-5-6[1m]', 'high', true],
   ['claude-opus-5-5', 'high', true],
   ['claude-opus-5-5[1m]', 'high', true],
   ['claude-sonnet-5-5', 'high', true],

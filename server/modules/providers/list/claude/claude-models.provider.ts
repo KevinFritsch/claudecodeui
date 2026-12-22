@@ -80,9 +80,17 @@ const CLAUDE_PINNED_MODEL_OPTIONS: ProviderModelOption[] = [
     effort: buildPinnedModelEffort('high', EFFORT_LEVELS_WITH_XHIGH, { ultracode: true }),
   },
   {
+    // Kvn: newer than the bundled Claude Code release, which warns that it does not
+    // recognize the id but runs it; settings copied from Opus 5.5.
+    value: 'claude-opus-5-6',
+    label: 'Opus 5.6',
+    description: 'Pinned to Opus 5.6, the current Opus release.',
+    effort: buildPinnedModelEffort('medium', EFFORT_LEVELS_WITH_XHIGH, { ultracode: true }),
+  },
+  {
     value: 'claude-opus-5-5',
     label: 'Opus 5.5',
-    description: 'Pinned to Opus 5.5, the current Opus release.',
+    description: 'Pinned to Opus 5.5.',
     effort: buildPinnedModelEffort('medium', EFFORT_LEVELS_WITH_XHIGH, { ultracode: true }),
   },
   {
@@ -145,12 +153,13 @@ const CLAUDE_PINNED_MODEL_OPTIONS: ProviderModelOption[] = [
 const KVN_MODEL_IDS = [
   'claude-fable-5-2',
   'claude-fable-5-1',
+  'claude-opus-5-6',
   'claude-opus-5-5',
   'claude-sonnet-5-5',
   'claude-haiku-5-5',
   'claude-haiku-4-5-20251001',
 ];
-const KVN_ONE_MILLION_CONTEXT = new Set(['claude-opus-5-5', 'claude-sonnet-5-5']);
+const KVN_ONE_MILLION_CONTEXT = new Set(['claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-5']);
 
 const KVN_MODEL_OPTIONS: ProviderModelOption[] = KVN_MODEL_IDS.flatMap((id) => {
   const option = CLAUDE_PINNED_MODEL_OPTIONS.find((candidate) => candidate.value === id);
@@ -183,7 +192,7 @@ export const CLAUDE_PREDEFINED_MODELS: ProviderModelsDefinition = {
       },
     },
     // Kvn: exact versions only (no floating aliases such as `opus`), so the picker says which
-    // model a turn runs on; current releases plus the previous Fable, with 1M-context variants.
+    // model a turn runs on; current releases plus the previous Fable and Opus, with 1M-context variants.
     ...KVN_MODEL_OPTIONS,
   ],
   DEFAULT: 'default',
