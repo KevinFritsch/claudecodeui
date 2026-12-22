@@ -13,6 +13,7 @@ import { api } from '@/shared/api';
 import type { LLMProvider, NormalizedMessage } from '@/shared/types';
 import { sideQuestionStore } from '@/modules/chat/hooks/useSideQuestions';
 import { findLiveUserTurnForEcho, isLiveUserTurnAlreadyEchoed, removeOptimisticUserEchoes } from '@/modules/chat/utils/sessionMessageReconciliation';
+import { serverNowIso } from '@/shared/serverClock';
 import {
   hasReachedCachedTailTimeBoundary,
   mergeLatestServerPage,
@@ -840,7 +841,8 @@ export function useSessionStore() {
     const msg: NormalizedMessage = {
       id: streamId,
       sessionId,
-      timestamp: new Date().toISOString(),
+      // On the server's timeline, like the saved rows it is sorted among.
+      timestamp: serverNowIso(),
       provider: msgProvider,
       kind: 'stream_delta',
       content: accumulatedText,
