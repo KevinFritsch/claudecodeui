@@ -4,7 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import test, { after, before } from 'node:test';
 
-import { agentNotificationsDb, closeConnection, initializeDatabase, sessionsDb, userDb } from '@/modules/database/index.js';
+// @ts-expect-error web-push ships no types.
+import webPush from 'web-push';
+
+import { agentNotificationsDb, closeConnection, initializeDatabase, notificationPreferencesDb, pushSubscriptionsDb, sessionsDb, userDb } from '@/modules/database/index.js';
 import { notifyUserIfEnabled } from '@/modules/notifications/index.js';
 import type { ProviderRuntimeGateway } from '@/modules/websocket/index.js';
 import type { AgentSessionRequest } from '@/shared/types.js';
@@ -29,6 +32,10 @@ const runtime = {
   }),
 } as unknown as ProviderRuntimeGateway;
 
+// Stands in for the push service: what a phone would receive.
+const pushed: Array<{ title: string; body: string; data: Record<string, unknown> }> = [];
+webPush.sendNotification = (async (_subscription: unknown, payload: string) => { pushed.push(JSON.parse(payload)); }) as unknown as typeof webPush.sendNotification;
+
 const settle = () => new Promise((resolve) => { setTimeout(resolve, 50); });
 const request = (title: string, needsUser = ''): AgentSessionRequest => ({ title, prompt: 'Look at it.', about: '', needsUser });
 const notices = () => agentNotificationsDb.list(50);
@@ -40,7 +47,9 @@ before(async () => {
   fs.mkdirSync(PROJECT, { recursive: true });
   closeConnection();
   await initializeDatabase();
-  userDb.createUser('tester', 'hash');
+  const userId = Number(userDb.createUser('tester', 'hash').id);
+  notificationPreferencesDb.updatePreferences(userId, { channels: { webPush: true }, events: { actionRequired: true, stop: true, error: true } });
+  pushSubscriptionsDb.saveSubscription(userId, 'https://push.example.test', 'key', 'auth');
   initializeAgentSessions(runtime);
 });
 
@@ -72,6 +81,31 @@ test('sessions run two at a time, notify when ready, and one that waits for the 
   // One notification per session: "ready" took the place of the question, and Two kept its own reason.
   assert.deepEqual(Object.fromEntries(notices().map((notice) => [notice.title, notice.kind])), { One: 'ready', Two: 'needs_you', Three: 'ready' });
   assert.equal(agentNotificationsDb.listUnsettledSessions().length, 0);
+});
+
+test('the phone gets the agent wording once, not the ordinary chat alert as well', async () => {
+  const agent = agentFiles.create(PROJECT, { name: 'Phone', startSessions: true });
+  const run = enqueueRun({ projectPath: PROJECT, agent, cause: 'manual', causeLabel: 'you', input: '' });
+  await startAgentSessions(run, agent, [request('Call')]);
+  await settle();
+  pushed.length = 0;
+  const [{ sessionId }] = agentNotificationsDb.listSessionsOfRun(run.id);
+  const stopped = { provider: 'claude', sessionId, kind: 'stop', code: 'run.stopped', meta: {} };
+  notifyUserIfEnabled({ userId: 1, event: stopped });
+  turns.at(-1)!.finish();
+  await settle();
+  assert.deepEqual(pushed.map((payload) => [payload.title, payload.body, payload.data.sessionId]), [['Call', 'Ready for you: It finished its first turn.', sessionId]]);
+
+  // From the second turn on it is the user's own chat, with the user's own alerts.
+  notifyUserIfEnabled({ userId: 1, event: stopped });
+  await settle();
+  assert.equal(pushed.length, 2);
+
+  pushed.length = 0;
+  notifyRun({ id: 'phone-run', projectPath: PROJECT, agentId: 'phone', status: 'needs_you', summary: 'Which **price**?' });
+  await settle();
+  assert.equal(pushed[0].body, 'Needs you: Which price?');
+  assert.deepEqual(pushed[0].data.agentRun, { projectPath: PROJECT, agentId: 'phone', runId: 'phone-run' });
 });
 
 test('a turn that ends normally after an error event is a failure, not ready', async () => {

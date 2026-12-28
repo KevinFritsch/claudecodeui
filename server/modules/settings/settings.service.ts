@@ -158,6 +158,8 @@ export function createSettingsService(dependencies: SettingsDependencies) {
       const p256dh = requiredString(keys.p256dh, 'p256dh', 'PUSH_SUBSCRIPTION_REQUIRED');
       const auth = requiredString(keys.auth, 'auth', 'PUSH_SUBSCRIPTION_REQUIRED');
       dependencies.pushSubscriptions.save(userId, endpoint, p256dh, auth);
+      // The app re-sends a device's registration when it opens; nothing was switched on then.
+      if (input.isSync === true) return { success: true };
 
       const currentPreferences = dependencies.notifications.getPreferences(userId);
       if (!currentPreferences?.channels?.webPush) {

@@ -653,7 +653,7 @@ export const api = {
 
     push: {
       vapidPublicKey: () => get('/api/settings/push/vapid-public-key'),
-      subscribe: (subscription: { endpoint?: string; keys?: unknown }) =>
+      subscribe: (subscription: { endpoint?: string; keys?: unknown; isSync?: boolean }) =>
         post('/api/settings/push/subscribe', subscription),
       unsubscribe: (endpoint: string) => post('/api/settings/push/unsubscribe', { endpoint }),
     },

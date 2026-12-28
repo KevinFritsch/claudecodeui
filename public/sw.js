@@ -113,6 +113,7 @@ self.addEventListener('notificationclick', event => {
             type: 'notification:navigate',
             sessionId: sessionId || null,
             provider,
+            agentRun: event.notification.data?.agentRun || null,
             urlPath
           });
           return;

@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '@/shared/api';
+import { readyServiceWorker, saveSubscription } from '@/shared/pushRegistration';
 
 type WebPushState = {
   permission: NotificationPermission | 'unsupported';
   isSubscribed: boolean;
   isLoading: boolean;
+  /** Why the last attempt to turn push on did not work. */
+  error: string | null;
   subscribe: () => Promise<void>;
   unsubscribe: () => Promise<void>;
 };
@@ -35,6 +38,8 @@ export function useWebPush(): WebPushState {
   });
   const [isSubscribed, setIsSubscribed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  // Shown under the button; a failure used to look like nothing had happened.
+  const [error, setError] = useState<string | null>(null);
 
   // Check existing subscription on mount
   useEffect(() => {
@@ -52,6 +57,7 @@ export function useWebPush(): WebPushState {
   const subscribe = useCallback(async () => {
     if (permission === 'unsupported') return;
     setIsLoading(true);
+    setError(null);
 
     try {
       const perm = await Notification.requestPermission();
@@ -61,21 +67,18 @@ export function useWebPush(): WebPushState {
       const keyRes = await api.settings.push.vapidPublicKey();
       const { publicKey } = await keyRes.json();
 
-      const registration = await navigator.serviceWorker.ready;
+      const registration = await readyServiceWorker();
       const subscription = await registration.pushManager.subscribe({
         userVisibleOnly: true,
         applicationServerKey: urlBase64ToUint8Array(publicKey).buffer as ArrayBuffer,
       });
 
-      const subJson = subscription.toJSON();
-      await api.settings.push.subscribe({
-        endpoint: subJson.endpoint,
-        keys: subJson.keys,
-      });
+      await saveSubscription(subscription, false);
 
       setIsSubscribed(true);
     } catch (err) {
       console.error('Push subscribe failed:', err);
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setIsLoading(false);
     }
@@ -99,5 +102,5 @@ export function useWebPush(): WebPushState {
     }
   }, []);
 
-  return { permission, isSubscribed, isLoading, subscribe, unsubscribe };
+  return { permission, isSubscribed, isLoading, error, subscribe, unsubscribe };
 }

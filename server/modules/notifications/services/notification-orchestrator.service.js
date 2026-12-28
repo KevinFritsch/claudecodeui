@@ -21,9 +21,10 @@ const PROVIDER_LABELS = {
 const eventListeners = new Set();
 
 /**
- * Calls `listener` with every event, whatever channels the user enabled.
+ * Calls `listener` with every event, whatever channels the user enabled. When it
+ * returns true, it tells the user itself: the event is not pushed as well.
  *
- * @param {(event: { kind: string, sessionId: string | null, meta?: Record<string, unknown> }) => void} listener
+ * @param {(event: { kind: string, sessionId: string | null, meta?: Record<string, unknown> }) => boolean} listener
  * @returns {() => void} Stops listening.
  */
 function onNotificationEvent(listener) {
@@ -256,9 +257,10 @@ function notifyUserIfEnabled({ userId, event }) {
   }
 
   const normalizedEvent = normalizeNotificationSession(event);
+  let isHandled = false;
   for (const listener of eventListeners) {
     try {
-      listener(normalizedEvent);
+      if (listener(normalizedEvent)) isHandled = true;
     } catch (error) {
       console.error('Notification listener error:', error);
     }
@@ -267,7 +269,8 @@ function notifyUserIfEnabled({ userId, event }) {
   if (!isNotificationEventEnabled(preferences, normalizedEvent)) {
     return;
   }
-  const duplicate = isDuplicate(normalizedEvent);
+  // A handled event must not enter the dedupe window: it would silence the next real one.
+  const duplicate = isHandled || isDuplicate(normalizedEvent);
 
   const payload = buildNotificationPayload(normalizedEvent);
   for (const channel of notificationChannels) {
@@ -275,6 +278,34 @@ function notifyUserIfEnabled({ userId, event }) {
       continue;
     }
     Promise.resolve(channel.send({ userId, event: normalizedEvent, payload })).catch((err) => {
+      console.error(`Notification channel "${channel.id}" send error:`, err);
+    });
+  }
+}
+
+/**
+ * Sends a Project Agents notification to the user's devices. The bell has
+ * already stored it, so this only follows the push and desktop switches.
+ *
+ * @param {object} input
+ * @param {string | number | null} input.userId
+ * @param {string} input.title
+ * @param {string} input.body
+ * @param {string | null} input.sessionId - Session a tap opens.
+ * @param {{ projectPath: string, agentId: string, runId: string | null }} input.agentRun - What a tap opens without a session.
+ * @param {string} input.tag - A newer notification with the same tag replaces this one on the device.
+ */
+function pushAgentNotification({ userId, title, body, sessionId, agentRun, tag }) {
+  if (!userId) return;
+  const preferences = notificationPreferencesDb.getPreferences(userId);
+  const payload = {
+    title,
+    body,
+    data: { sessionId, code: 'project-agent', provider: sessionId ? 'claude' : null, sessionName: title, agentRun, tag }
+  };
+  for (const channel of notificationChannels) {
+    if (channel.id === 'webhook' || !channel.isEnabled(preferences)) continue;
+    Promise.resolve(channel.send({ userId, payload })).catch((err) => {
       console.error(`Notification channel "${channel.id}" send error:`, err);
     });
   }
@@ -346,6 +377,7 @@ function notifyRunFailed({ userId, provider, sessionId = null, error, sessionNam
 
 export {
   onNotificationEvent,
+  pushAgentNotification,
   buildNotificationPayload,
   createNotificationEvent,
   notifyUserIfEnabled,

@@ -128,19 +128,18 @@ export function initializeAgentSessions(gateway: ProviderRuntimeGateway): void {
     notify({ ...session, kind: 'failed', title: sessionsDb.getSessionById(session.sessionId)?.custom_name ?? 'Session', body: 'The site restarted while this session was working. Open it and send a message to continue.' });
   }
   stopListening = onNotificationEvent((event) => {
-    if ((event.kind !== 'action_required' && event.kind !== 'error') || !event.sessionId) return;
-    const session = agentNotificationsDb.getUnsettledSession(event.sessionId);
-    if (!session) return;
-    if (event.kind === 'error') {
-      failures.set(session.sessionId, String(event.meta?.error ?? 'unknown error'));
-      return;
-    }
+    const session = event.sessionId ? agentNotificationsDb.getUnsettledSession(event.sessionId) : null;
+    if (!session) return false;
+    if (event.kind === 'error') failures.set(session.sessionId, String(event.meta?.error ?? 'unknown error'));
+    // The end of the first turn is reported once it settles, with what Claude answered.
+    if (event.kind !== 'action_required') return true;
     const tool = event.meta?.toolName;
     notify({
       ...session, kind: 'needs_you', title: sessionsDb.getSessionById(session.sessionId)?.custom_name ?? 'Session',
       body: tool === 'AskUserQuestion' ? 'It is waiting for your answer to a question.' : tool ? `It is waiting for your approval to use ${String(tool)}.` : String(event.meta?.message ?? 'It is waiting for you.'),
     });
     freeSlot(session.sessionId);
+    return true;
   });
 }
 

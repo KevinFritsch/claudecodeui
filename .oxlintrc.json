@@ -104,7 +104,8 @@
           "src/shared/signInRequired.ts",
           "src/shared/syntaxHighlighter.ts",
           "src/shared/spokenSessionNames.ts",
-          "src/shared/serverClock.ts"
+          "src/shared/serverClock.ts",
+          "src/shared/pushRegistration.ts"
         ],
         "mode": "file"
       },

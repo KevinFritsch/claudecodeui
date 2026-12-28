@@ -1,6 +1,8 @@
 export {
   // Used by project-agents to notice when a session it started waits for the user.
   onNotificationEvent,
+  // Used by project-agents to send what the bell shows to the user's phone and desktop.
+  pushAgentNotification,
   // Used by notification tests and delivery workflows to create channel payloads.
   buildNotificationPayload,
   // Used by provider runtimes and Settings to create normalized notification events.

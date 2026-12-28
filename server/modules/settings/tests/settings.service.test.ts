@@ -51,4 +51,8 @@ test('subscribeToPush persists the subscription and enables Web Push', () => {
     keys: { p256dh: 'key', auth: 'auth' },
   });
   assert.deepEqual(operations, ['save:https://push.example.test', 'preferences', 'notify']);
+
+  operations.length = 0;
+  service.subscribeToPush(1, { endpoint: 'https://push.example.test', keys: { p256dh: 'key', auth: 'auth' }, isSync: true });
+  assert.deepEqual(operations, ['save:https://push.example.test']);
 });

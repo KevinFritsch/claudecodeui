@@ -1,7 +1,8 @@
 import { useEffect } from 'react';
 
 import { usePaletteOpsRegister } from '@/modules/command-palette';
-import { OPEN_AGENT_SESSION_EVENT } from '@/modules/project-agents';
+import { OPEN_AGENT_SESSION_EVENT, openAgentRun } from '@/modules/project-agents';
+import { syncPushSubscription } from '@/shared/pushRegistration';
 import { writeSelectedProvider } from '@/shared/selectedProvider';
 import { useProjectEffectsState } from '@/modules/project-workspace/context/ProjectsStateContext';
 import type { LLMProvider, ProjectWorkspaceShellProps } from '@/shared/types';
@@ -33,6 +34,13 @@ export default function ProjectEffects({
         return;
       }
 
+      // Kvn: an agent's notification without a session opens its run in the Agents tab.
+      if (!message.sessionId && message.agentRun) {
+        setSidebarOpen(false);
+        openAgentRun(message.agentRun.projectPath, message.agentRun.agentId, message.agentRun.runId);
+        return;
+      }
+
       if (typeof message.provider === 'string' && message.provider.trim()) {
         writeSelectedProvider(message.provider as LLMProvider);
       }
@@ -55,6 +63,10 @@ export default function ProjectEffects({
       navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
     };
   }, [navigate, refreshProjectsSilently, setActiveTab, setSidebarOpen]);
+
+  useEffect(() => {
+    void syncPushSubscription();
+  }, []);
 
   // Kvn: a notification in the bell opens its session the way a push notification does.
   useEffect(() => {
