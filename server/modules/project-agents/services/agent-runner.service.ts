@@ -17,13 +17,15 @@ import path from 'node:path';
 
 import { agentRunsDb } from '@/modules/database/index.js';
 import { providerSkillsService } from '@/modules/providers/index.js';
-import type { AgentRun, AgentRunCause, AgentRunStatus, ProjectAgent } from '@/shared/types.js';
+import type { AgentRun, AgentRunCause, AgentRunStatus, AgentSessionRequest, ProjectAgent } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
 
 import { agentFiles } from './agent-files.service.js';
+import { notifyRun } from './agent-notifications.service.js';
+import { startAgentSessions } from './agent-sessions.service.js';
 import { systemd } from './systemd.service.js';
 
-type RunReport = Pick<AgentRun, 'status' | 'summary' | 'handoffs'>;
+type RunReport = Pick<AgentRun, 'status' | 'summary' | 'handoffs'> & { sessions?: AgentSessionRequest[] };
 
 type RunRequest = {
   projectPath: string;
@@ -57,7 +59,7 @@ const READ_TOOLS = [
 /** Pre-approved for the user's own chats, but moving money needs a person: agents get it only when listed in their `tools`. */
 const DENIED_UNLESS_LISTED = ['Bash(*cancel-order.sh*)'];
 
-const REPORT_SCHEMA = JSON.stringify({
+const reportSchema = (agent: ProjectAgent) => JSON.stringify({
   type: 'object',
   properties: {
     status: { type: 'string', enum: ['done', 'nothing_to_do', 'needs_you', 'failed'] },
@@ -70,8 +72,18 @@ const REPORT_SCHEMA = JSON.stringify({
         required: ['to', 'message'],
       },
     },
+    ...(agent.startSessions ? {
+      sessions: {
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: { title: { type: 'string' }, prompt: { type: 'string' }, about: { type: 'string' }, needs_user: { type: 'string' } },
+          required: ['title', 'prompt', 'about', 'needs_user'],
+        },
+      },
+    } : {}),
   },
-  required: ['status', 'summary', 'handoffs'],
+  required: ['status', 'summary', 'handoffs', ...(agent.startSessions ? ['sessions'] : [])],
 });
 
 function runDir(runId: string): string {
@@ -92,10 +104,13 @@ export function buildSystemPrompt(agent: ProjectAgent, linked: ProjectAgent[]): 
       ? 'You have read-only access. When something needs to be changed, describe it in your report instead of trying other ways.'
       : 'If an action is denied, do not work around it: report it.',
     'Finish with the structured report. status: "done" (you did something useful), "nothing_to_do", "needs_you" (the user has to decide or act; say exactly what), or "failed". summary: a few short plain sentences the user can read on its own.',
+    agent.startSessions
+      ? 'You can start normal chat sessions, which appear in the user\'s session list, by adding entries to "sessions" in the report. This is the only way: they start by themselves once you finish, so do not look for a tool or API. title: a short name. about: the item id of the Slack message, or the Jira key, it is for (the app then adds the message itself and links the two); empty when none. prompt: what the session should do and what you found out, self-contained, since it does not see your run. needs_user: empty when the session can simply start; otherwise one or two sentences saying what the user has to decide or provide. The user is notified about every session, so use status "needs_you" only for something that is not in one of them. Leave sessions empty when none is needed.'
+      : '',
     linked.length > 0
       ? `You can pass work to these agents by adding an entry to handoffs, with "to" set to the id and a self-contained message (they do not see your run):\n${linked.map((other) => `- ${other.id}: ${other.name}. ${other.description}`).join('\n')}\nOnly hand off when there is something for them to do.`
       : 'You are not linked to another agent: leave handoffs empty.',
-  ].join('\n\n');
+  ].filter(Boolean).join('\n\n');
 }
 
 /** Exported for tests: the instructions plus whatever started this run. */
@@ -129,7 +144,7 @@ async function buildSettings(projectPath: string, agent: ProjectAgent): Promise<
 /** Exported for tests: turns the CLI's final `result` event into a report. */
 export function readReport(output: string, exitCode: number): RunReport {
   const failed = (summary: string): RunReport => ({ status: 'failed', summary, handoffs: [] });
-  type ResultEvent = { type?: string; is_error?: boolean; result?: string; structured_output?: Partial<RunReport> };
+  type ResultEvent = { type?: string; is_error?: boolean; result?: string; structured_output?: Partial<Omit<RunReport, 'sessions'>> & { sessions?: Array<Record<string, unknown>> } };
   const result = output.split('\n').filter((line) => line.includes('"type":"result"')).flatMap((line): ResultEvent[] => {
     try {
       return [JSON.parse(line) as ResultEvent];
@@ -146,6 +161,12 @@ export function readReport(output: string, exitCode: number): RunReport {
     status: report.status,
     summary: report.summary ?? '',
     handoffs: (report.handoffs ?? []).map(({ to, message }) => ({ to: String(to), message: String(message).slice(0, 20_000) })),
+    sessions: (report.sessions ?? []).map((session) => ({
+      title: String(session.title || 'Session').replace(/\s+/g, ' ').slice(0, 80),
+      prompt: String(session.prompt ?? '').slice(0, 20_000),
+      about: String(session.about ?? '').slice(0, 500),
+      needsUser: String(session.needs_user ?? '').trim(),
+    })),
   };
 }
 
@@ -188,7 +209,7 @@ async function start(run: AgentRun): Promise<void> {
       '--permission-mode', agent.access === 'act' ? 'auto' : 'dontAsk',
       '--permission-prompts', 'none',
       '--settings', path.join(dir, 'settings.json'),
-      '--json-schema', REPORT_SCHEMA,
+      '--json-schema', reportSchema(agent),
       '--append-system-prompt', buildSystemPrompt(agent, linked),
     ];
     fs.writeFileSync(path.join(dir, 'run.sh'), [
@@ -210,7 +231,19 @@ async function start(run: AgentRun): Promise<void> {
 
 function finish(run: AgentRun, report: RunReport): void {
   if (!agentRunsDb.finish(run.id, report, Date.now())) return;
+  // A paused agent's dropped run is what the user asked for, not news.
+  if (report.status !== 'skipped') notifyRun({ ...run, ...report });
   followLinks(run, report);
+  if (report.sessions?.length) void startRequestedSessions(run, report.sessions);
+}
+
+async function startRequestedSessions(run: AgentRun, sessions: AgentSessionRequest[]): Promise<void> {
+  try {
+    const agent = agentFiles.get(run.projectPath, run.agentId);
+    if (agent?.startSessions) await startAgentSessions(run, agent, sessions);
+  } catch (error) {
+    notifyRun({ ...run, status: 'failed', summary: `Could not start its sessions: ${(error as Error).message}` });
+  }
 }
 
 /** Used by the scheduler too, when a systemd job it watches has finished. */
@@ -317,6 +350,7 @@ export function enqueueRun(request: RunRequest): AgentRun {
     finishedAt: skipped ? now : null,
   };
   agentRunsDb.insert(run);
+  if (skipped) notifyRun(run);
   if (timer) void tick();
   return run;
 }

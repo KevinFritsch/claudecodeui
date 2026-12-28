@@ -47,6 +47,8 @@ test('an agent survives a round trip through its MD file, and a hand edit applie
 test('new agents are read-only with every skill unless told otherwise', () => {
   assert.equal(agent().access, 'read');
   assert.equal(agent().skills, 'all');
+  assert.equal(agent().startSessions, false);
+  assert.equal(agent().notify, true);
 });
 
 test('bad settings are refused, and a broken file does not hide the others', () => {
@@ -146,7 +148,9 @@ test('links follow their condition, and a handoff to an agent that is not linked
 test('reports: structured result, plain text, error and cut-off output', () => {
   const line = (value: object) => `${JSON.stringify({ type: 'result', ...value })}\n`;
   const structured = { status: 'needs_you', summary: 'Pick one', handoffs: [] };
-  assert.deepEqual(readReport(`junk\n${line({ structured_output: structured })}`, 0), structured);
+  assert.deepEqual(readReport(`junk\n${line({ structured_output: structured })}`, 0), { ...structured, sessions: [] });
+  const sessions = [{ title: 'Fix\nit', prompt: 'p', about: 'C1:1.2', needs_user: ' ' }];
+  assert.deepEqual(readReport(line({ structured_output: { ...structured, sessions } }), 0).sessions, [{ title: 'Fix it', prompt: 'p', about: 'C1:1.2', needsUser: '' }]);
   assert.equal(readReport(line({ result: 'hello' }), 0).summary, 'hello');
   assert.deepEqual(readReport(line({ is_error: true, result: 'Not logged in' }), 1), { status: 'failed', summary: 'Not logged in', handoffs: [] });
   assert.equal(readReport('{"type":"result","resu', 137).status, 'failed');

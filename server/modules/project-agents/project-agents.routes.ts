@@ -3,7 +3,7 @@
 import express from 'express';
 import type { Request, Response } from 'express';
 
-import { agentRunsDb } from '@/modules/database/index.js';
+import { agentNotificationsDb, agentRunsDb } from '@/modules/database/index.js';
 import { getWorkSources } from '@/modules/work/index.js';
 import { AppError, asyncHandler, createApiSuccessResponse } from '@/shared/utils.js';
 
@@ -53,6 +53,24 @@ router.get('/summary', asyncHandler(async (_req: Request, res: Response) => {
   res.json(createApiSuccessResponse(await getAgentsSummary()));
 }));
 
+router.get('/notifications', (_req: Request, res: Response) => {
+  res.json(createApiSuccessResponse({ notifications: agentNotificationsDb.list(50) }));
+});
+
+/** `{ id }` marks one as read, `{ id: null }` all of them. */
+router.post('/notifications/read', (req: Request, res: Response) => {
+  const { id } = readBody(req);
+  if (id !== null && typeof id !== 'string') throw invalid('id must be a notification id, or null for all.');
+  if (id === null) {
+    // The same runs carry a red count in the Agents tab; clear both together.
+    for (const { runId, sessionId, readAt } of agentNotificationsDb.list(1000)) {
+      if (runId && !sessionId && readAt === null) agentRunsDb.acknowledge(runId);
+    }
+  }
+  agentNotificationsDb.markRead(id, Date.now());
+  res.json(createApiSuccessResponse({ read: true }));
+});
+
 router.post('/', asyncHandler(async (req: Request, res: Response) => {
   const body = readBody(req);
   const agent = agentFiles.create(readProjectPath(body.projectPath), readSettings(body));
@@ -89,7 +107,7 @@ router.get('/runs', (req: Request, res: Response) => {
 
 router.get('/runs/:runId', (req: Request, res: Response) => {
   const run = requireRun(String(req.params.runId));
-  res.json(createApiSuccessResponse({ run, log: readRunLog(run.id) }));
+  res.json(createApiSuccessResponse({ run, log: readRunLog(run.id), sessions: agentNotificationsDb.listSessionsOfRun(run.id) }));
 });
 
 router.post('/runs/:runId/stop', asyncHandler(async (req: Request, res: Response) => {
@@ -98,7 +116,9 @@ router.post('/runs/:runId/stop', asyncHandler(async (req: Request, res: Response
 }));
 
 router.post('/runs/:runId/acknowledge', (req: Request, res: Response) => {
-  agentRunsDb.acknowledge(requireRun(String(req.params.runId)).id);
+  const run = requireRun(String(req.params.runId));
+  agentRunsDb.acknowledge(run.id);
+  agentNotificationsDb.markRunRead(run.id, Date.now());
   res.json(createApiSuccessResponse({ acknowledged: true }));
 });
 

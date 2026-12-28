@@ -11,6 +11,8 @@ type AgentActivityProps = {
   agents: Agent[];
   /** One agent's runs; null lists every agent's, with names. */
   agentId: string | null;
+  /** The run to unfold first. */
+  initialRunId?: string | null;
   onSelectAgent?: (id: string) => void;
   onOpenSession: (sessionId: string) => void;
   /** Runs an action, then reloads the map; undefined means it failed. */
@@ -29,11 +31,13 @@ function duration(run: AgentRun): string {
 function RunRow({ run, agentName, isOpen, onToggle, onOpenSession, onSelectAgent, act }: { run: AgentRun; agentName: string | null; isOpen: boolean; onToggle: () => void } & Pick<AgentActivityProps, 'onOpenSession' | 'onSelectAgent' | 'act'>) {
   // What the run did, loaded when the row is opened and followed while it runs.
   const [log, setLog] = useState<RunLogEvent[] | null>(null);
+  // Normal chat sessions this run started.
+  const [sessions, setSessions] = useState<Array<{ sessionId: string; name: string }>>([]);
   const live = isLive(run);
   useEffect(() => {
     if (!isOpen) return undefined;
     let cancelled = false;
-    const load = () => agentsApi.runDetails(run.id).then((details) => { if (!cancelled) setLog(details.log); }).catch(() => { if (!cancelled) setLog([]); });
+    const load = () => agentsApi.runDetails(run.id).then((details) => { if (!cancelled) { setLog(details.log); setSessions(details.sessions); } }).catch(() => { if (!cancelled) setLog([]); });
     void load();
     const timer = live ? window.setInterval(() => void load(), 3_000) : undefined;
     return () => {
@@ -62,6 +66,9 @@ function RunRow({ run, agentName, isOpen, onToggle, onOpenSession, onSelectAgent
           {run.summary && <div className="space-y-1.5 break-words leading-relaxed text-foreground [&_a]:text-primary [&_a]:underline [&_ol]:list-decimal [&_ol]:pl-4 [&_ul]:list-disc [&_ul]:pl-4"><ReactMarkdown>{run.summary}</ReactMarkdown></div>}
           {run.handoffs.map((handoff, index) => (
             <div key={`${handoff.to}-${index}`} className="rounded-lg border border-border p-2"><div className="font-medium text-foreground">Passed to {handoff.to}</div><p className="mt-1 whitespace-pre-wrap break-words text-muted-foreground">{handoff.message}</p></div>
+          ))}
+          {sessions.map((session) => (
+            <button key={session.sessionId} type="button" className={`${ACTION} max-w-full`} onClick={() => onOpenSession(session.sessionId)}><MessageSquare className="h-3 w-3 shrink-0" /><span className="truncate">{session.name}</span></button>
           ))}
           {run.input && <details><summary className="cursor-pointer text-muted-foreground">What started it</summary><p className="mt-1 whitespace-pre-wrap break-words rounded-lg bg-muted/60 p-2 text-foreground/85">{run.input}</p></details>}
           {log && log.length > 0 && (
@@ -94,11 +101,11 @@ function RunRow({ run, agentName, isOpen, onToggle, onOpenSession, onSelectAgent
 }
 
 /** Rendered by AgentsPanel: past and current runs, of one agent (side panel) or of all (Agent sessions view). */
-export function AgentActivity({ projectPath, agents, agentId, onOpenSession, onSelectAgent, act }: AgentActivityProps) {
+export function AgentActivity({ projectPath, agents, agentId, initialRunId = null, onOpenSession, onSelectAgent, act }: AgentActivityProps) {
   // The latest runs; null until loaded.
   const [runs, setRuns] = useState<AgentRun[] | null>(null);
   // The run whose details are unfolded.
-  const [openRunId, setOpenRunId] = useState<string | null>(null);
+  const [openRunId, setOpenRunId] = useState<string | null>(initialRunId);
   const names = new Map(agents.map((agent) => [agent.id, agent.name]));
   // Changes whenever a run starts or ends, which is when the list is worth reloading.
   const latest = agents.filter((agent) => !agentId || agent.id === agentId).map((agent) => (agent.lastRun ? `${agent.lastRun.id}:${agent.lastRun.status}` : '')).join();

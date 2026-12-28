@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Settings, Sparkles, PanelLeftOpen, Gauge, AlertTriangle } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
+import { NotificationBell } from '@/modules/project-agents';
 import { ClaudeSessionUsageBadge, UsageModal, useClaudeSessionUsage } from '@/modules/usage';
 
 type SidebarCollapsedProps = {
@@ -39,6 +40,8 @@ export default function SidebarCollapsed({
       </button>
 
       <div className="nav-divider my-1 w-6" />
+
+      <NotificationBell className="h-8 w-8" iconClassName="h-4 w-4" />
 
       {/* Settings */}
       <button

@@ -30,3 +30,5 @@ export { scheduledMessagesDb } from './repositories/scheduled-messages.db.js';
 export type { ScheduledMessageRow, ScheduledMessageStatus } from './repositories/scheduled-messages.db.js';
 // agentRunsDb: used by Project Agents for run history and trigger state, and by Providers to keep agent runs out of the session list.
 export { agentRunsDb } from '@/modules/database/repositories/agent-runs.db.js';
+// agentNotificationsDb: used by Project Agents for the notification bell and the sessions agents start.
+export { agentNotificationsDb } from '@/modules/database/repositories/agent-notifications.db.js';

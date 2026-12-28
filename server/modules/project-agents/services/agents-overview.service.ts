@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-import { agentRunsDb, sessionsDb } from '@/modules/database/index.js';
+import { agentNotificationsDb, agentRunsDb, sessionsDb } from '@/modules/database/index.js';
 import { broadcastSessionUpserted } from '@/modules/websocket/index.js';
 import { getWorkSources } from '@/modules/work/index.js';
 import type { AgentRun, ProjectAgent } from '@/shared/types.js';
@@ -67,7 +67,7 @@ export async function getAgentsSummary() {
     projects[projectPath] = { count: agents.length, attention: agentRunsDb.countAttention(projectPath), running };
   }
   // A deleted agent has nothing to jump to, so its old sessions lose the icon.
-  const sessions = Object.fromEntries(agentRunsDb.listOpenedSessions().flatMap(({ sessionId, projectPath, agentId }) => {
+  const sessions = Object.fromEntries([...agentRunsDb.listOpenedSessions(), ...agentNotificationsDb.listSessions()].flatMap(({ sessionId, projectPath, agentId }) => {
     const name = names.get(`${projectPath}\n${agentId}`);
     return name ? [[sessionId, { id: agentId, name }]] : [];
   }));

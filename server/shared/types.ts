@@ -1986,10 +1986,37 @@ export type ProjectAgent = {
   tools: string[];
   triggers: AgentTrigger[];
   links: AgentLink[];
+  /** May ask for normal chat sessions in its report; they show in the user's session list. */
+  startSessions: boolean;
+  /** Tell the user when a run, or a session it started, needs them. */
+  notify: boolean;
   maxRunsPerDay: number;
   timeoutMinutes: number;
   unit: string | null;
   instructions: string;
+};
+
+/**
+ * A chat session an agent asks for in its report. `about` is the Slack message
+ * or Jira task it is for ('' when none); `needsUser` says why it needs the user ('' when it can just start).
+ */
+export type AgentSessionRequest = { title: string; prompt: string; about: string; needsUser: string };
+
+/**
+ * One line in the notification bell. It opens `sessionId` when there is one,
+ * otherwise the run in the Agents tab. `ready`: a session an agent started has finished its first turn.
+ */
+export type AgentNotification = {
+  id: string;
+  projectPath: string;
+  agentId: string;
+  runId: string | null;
+  sessionId: string | null;
+  kind: 'needs_you' | 'ready' | 'failed';
+  title: string;
+  body: string;
+  createdAt: number;
+  readAt: number | null;
 };
 
 /** Why a run started; `external` is a systemd job this app only observes. */

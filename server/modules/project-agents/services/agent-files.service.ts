@@ -104,6 +104,8 @@ export function normalizeAgent(id: string, input: Record<string, unknown>, instr
     // A job owned by systemd keeps its own timer.
     triggers: unit ? [] : (Array.isArray(input.triggers) ? input.triggers : []).map(readTrigger),
     links: [...new Map(links.map((link) => [link.to, link])).values()],
+    startSessions: input.startSessions === true,
+    notify: input.notify !== false,
     maxRunsPerDay: wholeNumber(input.maxRunsPerDay, 24, 1, 500),
     timeoutMinutes: wholeNumber(input.timeoutMinutes, 30, 1, 240),
     unit,

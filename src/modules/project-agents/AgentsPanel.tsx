@@ -15,7 +15,7 @@ type AgentsPanelProps = {
 };
 
 const NEW_AGENT: AgentSettings = {
-  name: '', description: '', enabled: true, model: 'claude-sonnet-5-5', effort: 'medium', access: 'read', skills: 'all', tools: [],
+  name: '', description: '', enabled: true, model: 'claude-sonnet-5-5', effort: 'medium', access: 'read', startSessions: false, notify: true, skills: 'all', tools: [],
   triggers: [], links: [], maxRunsPerDay: 24, timeoutMinutes: 30, unit: null, instructions: '',
 };
 
@@ -42,12 +42,14 @@ function settingsOf(agent: Agent): AgentSettings {
 
 type AgentDetailsProps = AgentsPanelProps & {
   agent: Agent;
+  /** The run to unfold, when a notification led here. */
+  runId: string | null;
   sources: AgentsOverview['sources'];
   act: <T>(change: () => Promise<T>) => Promise<T | undefined>;
   onClose: () => void;
 };
 
-function AgentDetails({ projectPath, agent, sources, act, onOpenSession, onClose }: AgentDetailsProps) {
+function AgentDetails({ projectPath, agent, runId, sources, act, onOpenSession, onClose }: AgentDetailsProps) {
   // Which half of the side panel is showing.
   const [view, setView] = useState<'activity' | 'settings'>('activity');
   // An optional message for the next manual run.
@@ -85,7 +87,7 @@ function AgentDetails({ projectPath, agent, sources, act, onOpenSession, onClose
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
         {view === 'activity'
-          ? <AgentActivity projectPath={projectPath} agents={[agent]} agentId={agent.id} onOpenSession={onOpenSession} act={act} />
+          ? <AgentActivity projectPath={projectPath} agents={[agent]} agentId={agent.id} initialRunId={runId} onOpenSession={onOpenSession} act={act} />
           : (
             <AgentForm
               projectPath={projectPath}
@@ -105,16 +107,16 @@ function AgentDetails({ projectPath, agent, sources, act, onOpenSession, onClose
 export default function AgentsPanel({ projectPath, onOpenSession }: AgentsPanelProps) {
   const { data, error, dismissError, act } = useProjectAgents(projectPath);
   // What the side panel shows: an agent, the new-agent form, an arrow, or nothing.
-  const [selection, setSelection] = useState<{ kind: 'agent'; id: string } | { kind: 'new' } | { kind: 'link'; from: string; to: string } | null>(null);
+  const [selection, setSelection] = useState<{ kind: 'agent'; id: string; runId?: string | null } | { kind: 'new' } | { kind: 'link'; from: string; to: string } | null>(null);
   // The map, or every agent's runs in one list (kept apart from the user's own sessions).
   const [view, setView] = useState<'map' | 'sessions'>('map');
 
   useEffect(() => {
     const showPending = () => {
-      const id = takePendingAgent();
-      if (!id) return;
+      const pending = takePendingAgent();
+      if (!pending) return;
       setView('map');
-      setSelection({ kind: 'agent', id });
+      setSelection({ kind: 'agent', id: pending.agentId, runId: pending.runId });
     };
     showPending();
     window.addEventListener(OPEN_AGENTS_EVENT, showPending);
@@ -127,6 +129,7 @@ export default function AgentsPanel({ projectPath, onOpenSession }: AgentsPanelP
 
   const byId = new Map(data.agents.map((agent) => [agent.id, agent]));
   const selectedAgent = selection?.kind === 'agent' ? byId.get(selection.id) : undefined;
+  const selectedRunId = selection?.kind === 'agent' ? selection.runId ?? null : null;
   const linkFrom = selection?.kind === 'link' ? byId.get(selection.from) : undefined;
   const selectedLink = selection?.kind === 'link' ? linkFrom?.links.find((link) => link.to === selection.to) : undefined;
 
@@ -218,7 +221,7 @@ export default function AgentsPanel({ projectPath, onOpenSession }: AgentsPanelP
         {(selectedAgent || selection?.kind === 'new') && (
           <aside className="absolute inset-0 z-20 flex flex-col bg-background md:static md:w-[26rem] md:shrink-0 md:border-l md:border-border">
             {selectedAgent ? (
-              <AgentDetails key={selectedAgent.id} projectPath={projectPath} agent={selectedAgent} sources={data.sources} act={act} onOpenSession={onOpenSession} onClose={() => setSelection(null)} />
+              <AgentDetails key={`${selectedAgent.id}:${selectedRunId ?? ''}`} projectPath={projectPath} agent={selectedAgent} runId={selectedRunId} sources={data.sources} act={act} onOpenSession={onOpenSession} onClose={() => setSelection(null)} />
             ) : (
               <>
                 <div className="flex items-center border-b border-border p-4"><h2 className="flex-1 text-base font-semibold text-foreground">New agent</h2><button type="button" onClick={() => setSelection(null)} aria-label="Close" className="rounded p-1 text-muted-foreground hover:bg-accent"><X className="h-4 w-4" /></button></div>

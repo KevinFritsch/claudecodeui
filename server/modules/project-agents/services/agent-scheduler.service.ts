@@ -10,11 +10,14 @@
 import { randomUUID } from 'node:crypto';
 
 import { agentRunsDb } from '@/modules/database/index.js';
+import type { ProviderRuntimeGateway } from '@/modules/websocket/index.js';
 import { getWorkFeed } from '@/modules/work/index.js';
 import type { AgentRun, AgentTrigger, ProjectAgent } from '@/shared/types.js';
 
 import { agentFiles, nextScheduledAt } from './agent-files.service.js';
+import { notifyRun } from './agent-notifications.service.js';
 import { enqueueRun, followLinks, startRunner, stopRunner } from './agent-runner.service.js';
+import { closeAgentSessions, initializeAgentSessions } from './agent-sessions.service.js';
 import { systemd } from './systemd.service.js';
 
 type Feed = Awaited<ReturnType<typeof getWorkFeed>>;
@@ -56,7 +59,7 @@ function matchesSlack(trigger: Extract<AgentTrigger, { type: 'slack' }>, item: S
 
 const describeSlack = (item: SlackItem) => [
   `From ${item.author} in ${item.channelKind === 'dm' ? 'a direct message' : item.channelName}`,
-  `channel id: ${item.channelId}, message ts: ${item.ts}, thread ts: ${item.threadTs}, link: ${item.permalink}`,
+  `item id: ${item.id}, channel id: ${item.channelId}, message ts: ${item.ts}, thread ts: ${item.threadTs}, link: ${item.permalink}`,
   item.text,
 ].join('\n');
 
@@ -113,7 +116,10 @@ async function watchJob(projectPath: string, agent: ProjectAgent, unit: string):
   };
   agentRunsDb.insert(run);
   // The first sighting is an old run being imported, not news for the linked agents.
-  if (previous !== undefined) followLinks(run, run);
+  if (previous !== undefined) {
+    notifyRun(run);
+    followLinks(run, run);
+  }
 }
 
 async function checkProject(projectPath: string, now: number): Promise<void> {
@@ -163,8 +169,9 @@ export async function checkTriggers(now = Date.now()): Promise<void> {
 }
 
 /** Started and stopped with the server. */
-export function initializeProjectAgents(): void {
+export function initializeProjectAgents(runtime: ProviderRuntimeGateway): void {
   if (process.env.KVN_AGENTS === 'false') return;
+  initializeAgentSessions(runtime);
   startRunner();
   timer = setInterval(() => { void checkTriggers(); }, TICK_MS);
   timer.unref();
@@ -175,4 +182,5 @@ export function closeProjectAgents(): void {
   if (timer) clearInterval(timer);
   timer = null;
   stopRunner();
+  closeAgentSessions();
 }

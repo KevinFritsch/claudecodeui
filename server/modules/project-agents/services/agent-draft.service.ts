@@ -13,6 +13,7 @@ const DRAFT_SCHEMA = JSON.stringify({
     name: { type: 'string' },
     description: { type: 'string' },
     access: { type: 'string', enum: ['read', 'act'] },
+    startSessions: { type: 'boolean' },
     triggers: {
       type: 'array',
       items: {
@@ -33,7 +34,7 @@ const DRAFT_SCHEMA = JSON.stringify({
     },
     instructions: { type: 'string' },
   },
-  required: ['name', 'description', 'access', 'triggers', 'links', 'instructions'],
+  required: ['name', 'description', 'access', 'startSessions', 'triggers', 'links', 'instructions'],
 });
 
 /** Used by the routes: turns "check my Slack every hour and…" into a filled-in form. Nothing is saved. */
@@ -47,6 +48,7 @@ export async function draftAgent(
     'Fields:',
     '- name: 2 to 4 words. description: one sentence on what it does.',
     '- access: "read" when it only looks things up, reports or hands off; "act" only when the request needs it to change something (edit code, create a Jira task, send a message).',
+    '- startSessions: true when it should open chat sessions for the user to work in. This needs no "act" access: the agent lists the sessions in its report and the app starts them.',
     '- triggers: empty when it is only started by hand or by another agent. schedule: 5-field cron, Paris time.',
     sources.slack ? '- slack trigger: fires on new messages that mention the user or are sent to them directly. Optional filters: contains (words), channels (names).' : '- Slack triggers are not available here.',
     sources.jiraStatuses ? `- jira trigger: fires when a task assigned to the user enters one of statuses. Available: ${sources.jiraStatuses.join(', ')}.` : '- Jira triggers are not available here.',

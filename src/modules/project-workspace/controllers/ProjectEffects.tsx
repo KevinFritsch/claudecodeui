@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 
 import { usePaletteOpsRegister } from '@/modules/command-palette';
+import { OPEN_AGENT_SESSION_EVENT } from '@/modules/project-agents';
 import { writeSelectedProvider } from '@/shared/selectedProvider';
 import { useProjectEffectsState } from '@/modules/project-workspace/context/ProjectsStateContext';
 import type { LLMProvider, ProjectWorkspaceShellProps } from '@/shared/types';
@@ -53,6 +54,19 @@ export default function ProjectEffects({
     return () => {
       navigator.serviceWorker.removeEventListener('message', handleServiceWorkerMessage);
     };
+  }, [navigate, refreshProjectsSilently, setActiveTab, setSidebarOpen]);
+
+  // Kvn: a notification in the bell opens its session the way a push notification does.
+  useEffect(() => {
+    const openSession = (event: Event) => {
+      writeSelectedProvider('claude');
+      setActiveTab('chat');
+      setSidebarOpen(false);
+      void refreshProjectsSilently();
+      navigate(`/session/${(event as CustomEvent<{ sessionId: string }>).detail.sessionId}`);
+    };
+    window.addEventListener(OPEN_AGENT_SESSION_EVENT, openSession);
+    return () => window.removeEventListener(OPEN_AGENT_SESSION_EVENT, openSession);
   }, [navigate, refreshProjectsSilently, setActiveTab, setSidebarOpen]);
 
   return null;

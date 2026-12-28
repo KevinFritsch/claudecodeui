@@ -1069,7 +1069,8 @@ export function useProjectsState({
   // Kvn: the sidebar's Work and Agents buttons select the project and open that tab.
   useEffect(() => {
     const openTab = (tab: AppTab) => (event: Event) => {
-      const project = (event as CustomEvent<{ project?: Project }>).detail?.project;
+      const detail = (event as CustomEvent<{ project?: Project; projectPath?: string }>).detail;
+      const project = detail?.project ?? projects.find((candidate) => candidate.fullPath === detail?.projectPath);
       if (!project) return;
       handleProjectSelect(project);
       setActiveTab(tab);
@@ -1082,7 +1083,7 @@ export function useProjectsState({
       window.removeEventListener(OPEN_WORK_EVENT, onOpenWork);
       window.removeEventListener(OPEN_AGENTS_EVENT, onOpenAgents);
     };
-  }, [handleProjectSelect]);
+  }, [handleProjectSelect, projects]);
 
   const handleSessionSelect = useCallback(
     (session: ProjectSession) => {

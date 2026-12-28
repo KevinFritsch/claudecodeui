@@ -19,6 +19,10 @@ export type AgentSettings = {
   tools: string[];
   triggers: AgentTrigger[];
   links: Array<{ to: string; when: LinkCondition }>;
+  /** May start normal chat sessions, shown in the sidebar. */
+  startSessions: boolean;
+  /** Show in the bell when it needs the user or a session it started is ready. */
+  notify: boolean;
   maxRunsPerDay: number;
   timeoutMinutes: number;
   /** A systemd job this app shows but does not run itself. */
@@ -66,6 +70,20 @@ export type AgentsSummary = {
   sessions: Record<string, { id: string; name: string }>;
 };
 
+/** One line in the bell; opens `sessionId`, or the run in the Agents tab when it is null. */
+export type AgentNotification = {
+  id: string;
+  projectPath: string;
+  agentId: string;
+  runId: string | null;
+  sessionId: string | null;
+  kind: 'needs_you' | 'ready' | 'failed';
+  title: string;
+  body: string;
+  createdAt: number;
+  readAt: number | null;
+};
+
 export type RunLogEvent = { kind: 'text' | 'tool' | 'denied'; text: string };
 
 async function request<T>(path: string, method = 'GET', body?: unknown): Promise<T> {
@@ -86,6 +104,9 @@ const q = (projectPath: string) => `projectPath=${encodeURIComponent(projectPath
 export const agentsApi = {
   overview: (projectPath: string) => request<AgentsOverview>(`?${q(projectPath)}`),
   summary: () => request<AgentsSummary>('/summary'),
+  notifications: () => request<{ notifications: AgentNotification[] }>('/notifications'),
+  /** Marks one as read, or all of them when `id` is null. */
+  readNotification: (id: string | null) => request<{ read: boolean }>('/notifications/read', 'POST', { id }),
   create: (projectPath: string, agent: Partial<AgentSettings>) => request<{ id: string }>('', 'POST', { projectPath, agent }),
   update: (projectPath: string, id: string, agent: Partial<AgentSettings>) => request<{ id: string }>(`/${id}`, 'PUT', { projectPath, agent }),
   remove: (projectPath: string, id: string) => request<{ deleted: boolean }>(`/${id}?${q(projectPath)}`, 'DELETE'),
@@ -96,7 +117,7 @@ export const agentsApi = {
   /** One agent's runs, or every agent's when `id` is null. */
   runs: (projectPath: string, id: string | null) => request<{ runs: AgentRun[] }>(`/runs?${q(projectPath)}${id ? `&agentId=${id}` : ''}`),
   run: (projectPath: string, id: string, note: string) => request<{ run: AgentRun | null }>(`/${id}/run`, 'POST', { projectPath, note }),
-  runDetails: (runId: string) => request<{ run: AgentRun; log: RunLogEvent[] }>(`/runs/${runId}`),
+  runDetails: (runId: string) => request<{ run: AgentRun; log: RunLogEvent[]; sessions: Array<{ sessionId: string; name: string }> }>(`/runs/${runId}`),
   stop: (runId: string) => request<{ stopped: boolean }>(`/runs/${runId}/stop`, 'POST', {}),
   acknowledge: (runId: string) => request<{ acknowledged: boolean }>(`/runs/${runId}/acknowledge`, 'POST', {}),
   openAsChat: (runId: string) => request<{ sessionId: string }>(`/runs/${runId}/open`, 'POST', {}),

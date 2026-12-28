@@ -17,6 +17,20 @@ const PROVIDER_LABELS = {
   system: 'System'
 };
 
+// Kvn: Project Agents listens here to show its own sessions' events in the bell.
+const eventListeners = new Set();
+
+/**
+ * Calls `listener` with every event, whatever channels the user enabled.
+ *
+ * @param {(event: { kind: string, sessionId: string | null, meta?: Record<string, unknown> }) => void} listener
+ * @returns {() => void} Stops listening.
+ */
+function onNotificationEvent(listener) {
+  eventListeners.add(listener);
+  return () => { eventListeners.delete(listener); };
+}
+
 const recentEventKeys = new Map();
 const DEDUPE_WINDOW_MS = 20000;
 
@@ -242,6 +256,13 @@ function notifyUserIfEnabled({ userId, event }) {
   }
 
   const normalizedEvent = normalizeNotificationSession(event);
+  for (const listener of eventListeners) {
+    try {
+      listener(normalizedEvent);
+    } catch (error) {
+      console.error('Notification listener error:', error);
+    }
+  }
   const preferences = notificationPreferencesDb.getPreferences(userId);
   if (!isNotificationEventEnabled(preferences, normalizedEvent)) {
     return;
@@ -324,6 +345,7 @@ function notifyRunFailed({ userId, provider, sessionId = null, error, sessionNam
 }
 
 export {
+  onNotificationEvent,
   buildNotificationPayload,
   createNotificationEvent,
   notifyUserIfEnabled,

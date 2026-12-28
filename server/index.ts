@@ -434,7 +434,7 @@ async function startServer() {
             // Opens the 5-hour Claude session window early on the days the user chose.
             initializeSessionWarmup();
             // Kvn: fires the agents' schedules and Slack/Jira triggers.
-            initializeProjectAgents();
+            initializeProjectAgents(providerRuntimeService);
             // Kvn: read recent transcripts in the background so the sessions overview opens fast.
             setTimeout(() => { void warmSessionOverview().catch(() => undefined); }, 20_000).unref?.();
 

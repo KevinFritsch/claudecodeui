@@ -45,6 +45,15 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
+function Check({ label, detail, isOn, onChange }: { label: string; detail: string; isOn: boolean; onChange: (isOn: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer gap-2 rounded-lg border border-border p-2.5">
+      <input type="checkbox" checked={isOn} onChange={(event) => onChange(event.target.checked)} className="mt-0.5 accent-primary" />
+      <span><span className="block text-sm text-foreground">{label}</span><span className="block text-xs leading-snug text-muted-foreground">{detail}</span></span>
+    </label>
+  );
+}
+
 /** A comma-separated list that only becomes a list on blur, so typing a comma works. */
 function ListInput({ value, placeholder, label, onChange }: { value: string[]; placeholder: string; label: string; onChange: (value: string[]) => void }) {
   return (
@@ -267,6 +276,7 @@ export function AgentForm({ projectPath, initial, isNew, sources, onSave, onCanc
                 Anyone who can message you, guests included, could try to steer this agent. Safer: a read-only agent that sorts messages and hands off to one that acts.
               </p>
             )}
+            <Check label="Start sessions" detail="It can open normal chat sessions in your session list, for example one per Slack message. They run with Claude's auto mode." isOn={draft.startSessions} onChange={(startSessions) => change({ startSessions })} />
           </Group>
 
           <Group title="Skills">
@@ -300,6 +310,8 @@ export function AgentForm({ projectPath, initial, isNew, sources, onSave, onCanc
           </details>
         </>
       )}
+
+      <Check label="Enable notifications" detail={draft.unit ? 'The bell tells you when this job fails.' : 'The bell tells you when it needs you, when it fails, and when a session it started is ready.'} isOn={draft.notify} onChange={(notify) => change({ notify })} />
 
       <div className="flex gap-2">
         <button type="submit" disabled={busy !== null} className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-50">
