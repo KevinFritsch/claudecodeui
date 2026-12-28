@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, type Dispatch, type SetStateAction, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef, type Dispatch, type SetStateAction, useState } from 'react';
 
 import { ChatInterface } from '@/modules/chat';
 import { FileTree } from '@/modules/file-tree';
@@ -8,6 +8,7 @@ import { PluginTabContent } from '@/modules/plugins';
 import { BrowserUsePanel, useBrowserUseEnabled } from '@/modules/browser-use';
 import { usePaletteOpsRegister } from '@/modules/command-palette';
 import { TaskMasterPanel, useTaskMasterProjectSync, useTasksSettings } from '@/modules/task-master';
+import { AgentsPanel, useAgentsSummary } from '@/modules/project-agents';
 import { SessionsOverview } from '@/modules/session-overview';
 import { SessionWorkLinks, WorkPanel, useWorkBadge, useWorkConfig } from '@/modules/work';
 import type { AppTab, DirectoryRevealRequest, Project, ProjectSession, ResolvedSplitPane, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab, SplitPaneTab } from '@/shared/types';
@@ -96,6 +97,7 @@ function WorkspaceMain({
   const { config: workConfig, isLoaded: isWorkConfigLoaded } = useWorkConfig(selectedProject?.fullPath || selectedProject?.path);
   const shouldShowWorkTab = Boolean(workConfig);
   const workBadge = useWorkBadge(selectedProject?.fullPath || selectedProject?.path, shouldShowWorkTab, activeTab === 'work');
+  const agentsBadge = useAgentsSummary().projects[selectedProject?.fullPath || selectedProject?.path || '']?.attention ?? 0;
 
   const {
     editingFile,
@@ -349,6 +351,7 @@ function WorkspaceMain({
         sessionsTab={focusedPaneTab}
         shouldShowWorkTab={shouldShowWorkTab}
         workBadge={workBadge}
+        agentsBadge={agentsBadge}
         isMobile={isMobile}
         onMenuClick={onMenuClick}
         onRenameSession={onRenameSession}
@@ -403,6 +406,21 @@ function WorkspaceMain({
                 }}
                 onStartNewSession={() => handleNewSession(selectedProject)}
               />
+            </div>
+          )}
+
+          {activeTab === 'agents' && (
+            <div className="h-full overflow-hidden">
+              <Suspense fallback={null}>
+                <AgentsPanel
+                  key={selectedProject.projectId}
+                  projectPath={selectedProject.fullPath || selectedProject.path || ''}
+                  onOpenSession={(sessionId) => {
+                    setActiveTab('chat');
+                    onNavigateToSession(sessionId);
+                  }}
+                />
+              </Suspense>
             </div>
           )}
 

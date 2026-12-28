@@ -1,4 +1,4 @@
-import { MessagesSquare, ClipboardCheck, LayoutGrid, ListTodo, MonitorPlay, type LucideIcon } from 'lucide-react';
+import { Bot, MessagesSquare, ClipboardCheck, LayoutGrid, ListTodo, MonitorPlay, type LucideIcon } from 'lucide-react';
 import { Fragment } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,6 +19,8 @@ type WorkspaceTabsProps = {
   shouldShowWorkTab: boolean;
   /** New Work items since the tab was last open; shown as a red count. */
   workBadge?: number;
+  /** Agent runs that need the user or failed, not looked at yet. */
+  agentsBadge?: number;
 };
 
 const SESSION_VIEW_TABS = new Set<AppTab>(['chat', 'shell', 'files', 'git']);
@@ -58,6 +60,13 @@ const WORK_TAB: BuiltInTab = {
   icon: ListTodo,
 };
 
+const AGENTS_TAB: BuiltInTab = {
+  kind: 'builtin',
+  id: 'agents',
+  labelKey: 'Agents',
+  icon: Bot,
+};
+
 const BROWSER_TAB: BuiltInTab = {
   kind: 'builtin',
   id: 'browser',
@@ -81,6 +90,7 @@ export default function WorkspaceTabs({
   sessionsTab,
   shouldShowWorkTab,
   workBadge = 0,
+  agentsBadge = 0,
 }: WorkspaceTabsProps) {
   const { t, i18n } = useTranslation(['common', 'settings']);
   const { plugins } = usePlugins();
@@ -90,6 +100,7 @@ export default function WorkspaceTabs({
     sessionsTabDef,
     OVERVIEW_TAB,
     ...(shouldShowWorkTab ? [WORK_TAB] : []),
+    AGENTS_TAB,
     ...(shouldShowBrowserTab ? [BROWSER_TAB] : []),
     ...(shouldShowTasksTab ? [TASKS_TAB] : []),
   ];
@@ -133,6 +144,7 @@ export default function WorkspaceTabs({
     >
       {tabs.map((tab, index) => {
         const isActive = tab === sessionsTabDef ? SESSION_VIEW_TABS.has(activeTab) : tab.id === activeTab;
+        const badge = tab.id === 'work' ? workBadge : tab.id === 'agents' ? agentsBadge : 0;
         const displayLabel = tab.kind === 'builtin' ? t(tab.labelKey, { defaultValue: tab.labelKey }) : tab.label;
 
         return (
@@ -163,12 +175,12 @@ export default function WorkspaceTabs({
                 <span className={`${isActive ? 'inline max-w-28' : 'hidden'} truncate sm:max-w-36 lg:inline`}>
                   {displayLabel}
                 </span>
-                {tab.id === 'work' && workBadge > 0 && !isActive && (
+                {badge > 0 && !isActive && (
                   <span
-                    aria-label={`${workBadge} new`}
+                    aria-label={`${badge} new`}
                     className="-ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white"
                   >
-                    {workBadge > 99 ? '99+' : workBadge}
+                    {badge > 99 ? '99+' : badge}
                   </span>
                 )}
               </Pill>

@@ -1947,3 +1947,75 @@ export type CliApplication = {
 export type SandboxCommandService = {
   execute(argumentsList: string[]): Promise<number>;
 };
+
+// ---------------------------
+//----------------- PROJECT AGENTS TYPES (Kvn) ------------
+/**
+ * What starts an agent on its own. `schedule` is a 5-field cron expression read
+ * in `timezone`; `slack` and `jira` watch the project's Work feed and fire only
+ * for items that appear after the trigger was switched on. Empty filters match everything.
+ */
+export type AgentTrigger =
+  | { type: 'schedule'; cron: string; timezone: string }
+  | { type: 'slack'; contains: string[]; channels: string[] }
+  | { type: 'jira'; statuses: string[] };
+
+/**
+ * An arrow from one agent to another. `handoff`: only when the first agent
+ * decides to pass something on; `success`: after every run that did something;
+ * `always`: after every run, failures included.
+ */
+export type AgentLink = { to: string; when: 'handoff' | 'success' | 'always' };
+
+/**
+ * One agent, as stored in its MD file: the frontmatter holds every field but
+ * `id` (the file name) and `instructions` (the body). `unit` names an existing
+ * systemd user service shown on the map instead of a Claude run started here.
+ */
+export type ProjectAgent = {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  model: string;
+  effort: string;
+  /** `read` can only look things up and report; `act` runs in Claude's auto mode. */
+  access: 'read' | 'act';
+  skills: 'all' | string[];
+  /** Extra permission rules allowed without asking, e.g. `Bash(git -C:*)`. */
+  tools: string[];
+  triggers: AgentTrigger[];
+  links: AgentLink[];
+  maxRunsPerDay: number;
+  timeoutMinutes: number;
+  unit: string | null;
+  instructions: string;
+};
+
+/** Why a run started; `external` is a systemd job this app only observes. */
+export type AgentRunCause = 'manual' | 'schedule' | 'slack' | 'jira' | 'agent' | 'external';
+
+/** `queued` and `running` are live; every other status is final. */
+export type AgentRunStatus =
+  | 'queued' | 'running' | 'done' | 'nothing_to_do' | 'needs_you' | 'failed' | 'stopped' | 'skipped';
+
+/** One run of an agent, as stored in the `agent_runs` table. */
+export type AgentRun = {
+  id: string;
+  projectPath: string;
+  agentId: string;
+  sessionId: string | null;
+  parentRunId: string | null;
+  /** How many agent-to-agent hops led here; bounds loops between agents. */
+  depth: number;
+  cause: AgentRunCause;
+  causeLabel: string;
+  input: string;
+  status: AgentRunStatus;
+  summary: string;
+  handoffs: Array<{ to: string; message: string }>;
+  acknowledged: boolean;
+  createdAt: number;
+  startedAt: number | null;
+  finishedAt: number | null;
+};

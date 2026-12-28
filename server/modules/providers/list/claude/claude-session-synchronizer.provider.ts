@@ -2,7 +2,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { open, readFile } from 'node:fs/promises';
 
-import { sessionsDb } from '@/modules/database/index.js';
+import { agentRunsDb, sessionsDb } from '@/modules/database/index.js';
 import {
   buildLookupMap,
   extractFirstValidJsonlData,
@@ -207,6 +207,12 @@ export class ClaudeSessionSynchronizer implements IProviderSessionSynchronizer {
     // `claude -p` from /tmp) are not sessions worth listing. Each one used to
     // add a sidebar project of its own. Known rows are left alone.
     if (!existingSession && (!hasAssistantReply || isScratchPath(parsed.projectPath))) {
+      return null;
+    }
+
+    // Kvn: unattended agent runs live in the Agents tab; one joins the session
+    // list only once the user opens it as a chat (which creates its row).
+    if (!existingSession && agentRunsDb.isAgentSession(parsed.sessionId)) {
       return null;
     }
 

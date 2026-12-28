@@ -42,6 +42,10 @@ function getTabTitle(activeTab: AppTab, shouldShowTasksTab: boolean, t: (key: st
     return 'Overview';
   }
 
+  if (activeTab === 'agents') {
+    return 'Agents';
+  }
+
   if (activeTab === 'work') {
     return 'Work';
   }

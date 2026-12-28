@@ -55,6 +55,7 @@ import { closeSessionWarmup, initializeSessionWarmup, sessionWarmupRoutes } from
 import browserUseRoutes from './modules/browser-use/browser-use.routes.js';
 import { assetsRoutes } from './modules/assets/index.js';
 import { fileTreeRoutes } from './modules/file-tree/index.js';
+import { closeProjectAgents, initializeProjectAgents, projectAgentsRoutes } from './modules/project-agents/index.js';
 import { worktreesRoutes } from './modules/worktrees/index.js';
 import browserUseMcpRoutes from './modules/browser-use/browser-use-mcp.routes.js';
 import { browserUseService } from './modules/browser-use/browser-use.service.js';
@@ -218,6 +219,9 @@ app.use('/api/session-warmup', authenticateToken, parseAuthenticatedBody, sessio
 app.use('/api/work', authenticateToken, parseAuthenticatedBody, workRoutes);
 // Kvn: sessions overview (cards + search) per project
 app.use('/api/session-overview', authenticateToken, parseAuthenticatedBody, sessionOverviewRoutes);
+
+// Kvn: unattended agents per project (Agents tab)
+app.use('/api/project-agents', authenticateToken, parseAuthenticatedBody, projectAgentsRoutes);
 
 // Agent API Routes (uses API key authentication)
 app.use('/api/agent', parsePublicBody, agentRoutes);
@@ -429,6 +433,8 @@ async function startServer() {
             initializeSessionTopics();
             // Opens the 5-hour Claude session window early on the days the user chose.
             initializeSessionWarmup();
+            // Kvn: fires the agents' schedules and Slack/Jira triggers.
+            initializeProjectAgents();
             // Kvn: read recent transcripts in the background so the sessions overview opens fast.
             setTimeout(() => { void warmSessionOverview().catch(() => undefined); }, 20_000).unref?.();
 
@@ -445,6 +451,7 @@ async function startServer() {
         // Clean up plugin processes on shutdown
         const shutdownRuntimeServices = async () => {
             keepAwakeService.shutdown();
+            closeProjectAgents();
             try {
                 await browserUseService.stopAllSessions();
             } catch (err) {

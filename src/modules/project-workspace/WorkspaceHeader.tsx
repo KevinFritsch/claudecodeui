@@ -18,6 +18,7 @@ type WorkspaceHeaderProps = {
   sessionsTab: SplitPaneTab;
   shouldShowWorkTab: boolean;
   workBadge?: number;
+  agentsBadge?: number;
   isMobile: boolean;
   onMenuClick: () => void;
   /** Unused since the session title moved to the session bar; kept so callers need not change. */
@@ -45,6 +46,7 @@ export default function WorkspaceHeader({
   sessionsTab,
   shouldShowWorkTab,
   workBadge,
+  agentsBadge,
   isMobile,
   onMenuClick,
   splitLayout,
@@ -140,6 +142,7 @@ export default function WorkspaceHeader({
                 sessionsTab={sessionsTab}
                 shouldShowWorkTab={shouldShowWorkTab}
                 workBadge={workBadge}
+                agentsBadge={agentsBadge}
               />
             </div>
             {canScrollRight && (

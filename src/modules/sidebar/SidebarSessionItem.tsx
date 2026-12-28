@@ -10,6 +10,7 @@ import type { LLMProvider, Project, ProjectSession, SessionDragPayload, SessionW
 import { useSessionForkingProviders } from '@/shared/hooks/useProviderCapabilities';
 import { useProjectColors } from '@/shared/hooks/useProjectColors';
 import { PROVIDER_LABELS, createSessionViewModel, formatCompactAge } from '@/modules/sidebar/utils/sidebarProjectFormatting';
+import { AgentSessionIcon } from '@/modules/project-agents';
 import { useCompactSidebar } from '@/modules/sidebar/hooks/useCompactSidebar';
 import { requestSessionPlacement } from '@/shared/sessionPlacement';
 import { useProviderSessionIdCopy } from '@/modules/sidebar/hooks/useProviderSessionIdCopy';
@@ -258,6 +259,7 @@ function SidebarSessionItem({
           <div className="flex items-center gap-2">
             {selectionIcon}
             {sessionMarker}
+            {!isSelecting && <AgentSessionIcon project={project} sessionId={session.id} />}
 
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2">
@@ -559,6 +561,7 @@ function SidebarSessionItem({
           <div className="flex w-full min-w-0 items-center gap-2">
             {selectionIcon}
             {sessionMarker}
+            {!isSelecting && <AgentSessionIcon project={project} sessionId={session.id} />}
             {/* Hidden, not removed, while renaming so the row keeps its height under the field. */}
             <div className={cn('min-w-0 flex-1', isEditing && 'invisible')}>
               <div className="flex items-center gap-2">

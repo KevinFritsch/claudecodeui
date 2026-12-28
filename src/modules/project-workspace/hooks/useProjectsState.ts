@@ -12,6 +12,7 @@ import type { ServerEvent,
 import { mergeProjectSelectionMetadata } from '@/modules/project-workspace/utils/projectSelectionMetadata';
 import { readSelectedProvider } from '@/shared/selectedProvider';
 import { OPEN_WORK_EVENT } from '@/modules/work';
+import { OPEN_AGENTS_EVENT } from '@/modules/project-agents';
 
 type UseProjectsStateArgs = {
   sessionId?: string;
@@ -381,7 +382,7 @@ const renameSessionInProject = (project: Project, sessionIdToRename: string, sum
   return changed ? { ...project, sessions: nextSessions } : project;
 };
 
-const VALID_TABS: Set<string> = new Set(['chat', 'files', 'shell', 'git', 'tasks', 'browser', 'work', 'overview']);
+const VALID_TABS: Set<string> = new Set(['chat', 'files', 'shell', 'git', 'tasks', 'browser', 'work', 'overview', 'agents']);
 
 const isValidTab = (tab: string): tab is AppTab => {
   return VALID_TABS.has(tab) || tab.startsWith('plugin:');
@@ -1065,16 +1066,22 @@ export function useProjectsState({
     [isMobile, navigate],
   );
 
-  // Kvn: the sidebar's Work button selects the project and opens its Work tab.
+  // Kvn: the sidebar's Work and Agents buttons select the project and open that tab.
   useEffect(() => {
-    const onOpenWork = (event: Event) => {
+    const openTab = (tab: AppTab) => (event: Event) => {
       const project = (event as CustomEvent<{ project?: Project }>).detail?.project;
       if (!project) return;
       handleProjectSelect(project);
-      setActiveTab('work');
+      setActiveTab(tab);
     };
+    const onOpenWork = openTab('work');
+    const onOpenAgents = openTab('agents');
     window.addEventListener(OPEN_WORK_EVENT, onOpenWork);
-    return () => window.removeEventListener(OPEN_WORK_EVENT, onOpenWork);
+    window.addEventListener(OPEN_AGENTS_EVENT, onOpenAgents);
+    return () => {
+      window.removeEventListener(OPEN_WORK_EVENT, onOpenWork);
+      window.removeEventListener(OPEN_AGENTS_EVENT, onOpenAgents);
+    };
   }, [handleProjectSelect]);
 
   const handleSessionSelect = useCallback(
@@ -1082,7 +1089,7 @@ export function useProjectsState({
       clearSessionAttention(session.id);
       setSelectedSession(session);
 
-      if (activeTab === 'tasks' || activeTab === 'browser' || activeTab === 'work' || activeTab === 'overview') {
+      if (activeTab === 'tasks' || activeTab === 'browser' || activeTab === 'work' || activeTab === 'overview' || activeTab === 'agents') {
         setActiveTab('chat');
       }
 
