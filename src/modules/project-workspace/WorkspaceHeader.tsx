@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 
 import type { AppTab, Project, ProjectSession, SplitLayoutMode, SplitPaneTab } from '@/shared/types';
 import { cn } from '@/shared/utils';
+import { NotificationBell } from '@/modules/project-agents';
 import MobileMenuButton from '@/modules/project-workspace/MobileMenuButton';
 import WorkspaceConnectionStatus from '@/modules/project-workspace/WorkspaceConnectionStatus';
 import WorkspaceTabs from '@/modules/project-workspace/WorkspaceTabs';
@@ -173,6 +174,9 @@ export default function WorkspaceHeader({
         </div>
 
         <WorkspaceConnectionStatus />
+
+        {/* On a phone the sidebar and its bell are hidden behind the menu. */}
+        {isMobile && <NotificationBell className="h-9 w-9 flex-shrink-0" iconClassName="h-5 w-5" />}
 
         {!isMobile && showSplitLayoutControls && (
           <div

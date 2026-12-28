@@ -3,6 +3,7 @@ import { Folder } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 
+import { NotificationBell } from '@/modules/project-agents';
 import MobileMenuButton from '@/modules/project-workspace/MobileMenuButton';
 
 type WorkspaceStateViewProps = {
@@ -31,8 +32,9 @@ export default function WorkspaceStateView({ mode, isMobile, onMenuClick }: Work
   return (
     <div className="flex h-full flex-col">
       {isMobile && (
-        <div className="pwa-header-safe flex-shrink-0 border-b border-border/50 bg-background/80 p-2 backdrop-blur-sm sm:p-3">
+        <div className="pwa-header-safe flex flex-shrink-0 items-center justify-between border-b border-border/50 bg-background/80 p-2 backdrop-blur-sm sm:p-3">
           <MobileMenuButton onMenuClick={onMenuClick} compact />
+          <NotificationBell className="h-9 w-9" iconClassName="h-5 w-5" />
         </div>
       )}
 

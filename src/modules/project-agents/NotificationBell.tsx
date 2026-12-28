@@ -5,7 +5,7 @@ import { useLocation } from 'react-router-dom';
 
 import { openAgentRun, openAgentSession } from '@/modules/project-agents/agentNavigation';
 import { agentsApi, type AgentNotification } from '@/modules/project-agents/api';
-import { refreshAgentNotifications, useAgentNotifications, useUnreadAgentNotifications } from '@/modules/project-agents/hooks/useAgentNotifications';
+import { refreshAgentNotifications, useAgentNotifications } from '@/modules/project-agents/hooks/useAgentNotifications';
 import { refreshAgentsSummary } from '@/modules/project-agents/hooks/useAgentsSummary';
 import { relativeTime } from '@/modules/project-agents/utils/schedule';
 import { cn } from '@/shared/utils';
@@ -102,10 +102,10 @@ function NotificationList({ anchor, onClose }: { anchor: HTMLElement; onClose: (
   );
 }
 
-/** Used by the sidebar header (desktop and mobile) and the collapsed rail: notifications from the agents of every project. */
+/** Used by the sidebar header, the collapsed rail and the phone's top bar: notifications from the agents of every project. */
 export function NotificationBell({ className, iconClassName = 'h-3.5 w-3.5' }: { className?: string; iconClassName?: string }) {
   const notifications = useAgentNotifications();
-  const unread = useUnreadAgentNotifications();
+  const unread = notifications.filter((notification) => notification.readAt === null).length;
   // The button the list hangs from while it is open.
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const { pathname } = useLocation();

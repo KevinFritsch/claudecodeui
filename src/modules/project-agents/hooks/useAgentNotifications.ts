@@ -10,8 +10,3 @@ export const refreshAgentNotifications = store.refresh;
 export function useAgentNotifications(): AgentNotification[] {
   return store.use();
 }
-
-/** How many are unread; used by the bell and by the mobile menu button's dot. */
-export function useUnreadAgentNotifications(): number {
-  return store.use().filter((notification) => notification.readAt === null).length;
-}
