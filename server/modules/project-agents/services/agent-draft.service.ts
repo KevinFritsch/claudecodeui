@@ -32,9 +32,17 @@ const DRAFT_SCHEMA = JSON.stringify({
       type: 'array',
       items: { type: 'object', properties: { to: { type: 'string' }, when: { type: 'string', enum: ['handoff', 'success', 'always'] } }, required: ['to', 'when'] },
     },
+    uses: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { name: { type: 'string' }, access: { type: 'string', enum: ['reads', 'writes', 'both'] }, via: { type: 'string', enum: ['cloud-mcp', 'local-mcp', 'local-script'] } },
+        required: ['name', 'access', 'via'],
+      },
+    },
     instructions: { type: 'string' },
   },
-  required: ['name', 'description', 'access', 'startSessions', 'triggers', 'links', 'instructions'],
+  required: ['name', 'description', 'access', 'startSessions', 'triggers', 'links', 'uses', 'instructions'],
 });
 
 /** Used by the routes: turns "check my Slack every hour and…" into a filled-in form. Nothing is saved. */
@@ -53,6 +61,7 @@ export async function draftAgent(
     sources.slack ? '- slack trigger: fires on new messages that mention the user or are sent to them directly. Optional filters: contains (words), channels (names).' : '- Slack triggers are not available here.',
     sources.jiraStatuses ? `- jira trigger: fires when a task assigned to the user enters one of statuses. Available: ${sources.jiraStatuses.join(', ')}.` : '- Jira triggers are not available here.',
     others.length > 0 ? `- links: existing agents this one should pass work to, by id. handoff = only when it decides to. Existing: ${others.map((agent) => `${agent.id} (${agent.description || agent.name})`).join('; ')}.` : '- links: leave empty, there is no other agent yet.',
+    '- uses: outside tools the request clearly needs, only for a drawing. Slack and Jira are reached via cloud-mcp. Leave out anything you are not sure about.',
     '- instructions: the agent\'s MD file. Plain, specific steps in the second person: what to look at, how to decide, what to do, what never to do, what to report. Do not invent facts, names or rules that the request does not give.',
     '',
     `Request: ${request}`,

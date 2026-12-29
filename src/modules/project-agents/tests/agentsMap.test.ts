@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Agent } from '@/modules/project-agents/api';
-import { JIRA_NODE, SLACK_NODE, placeNodes, sourceEdges } from '@/modules/project-agents/utils/mapLayout';
+import type { Agent, AgentConnection } from '@/modules/project-agents/api';
+import { JIRA_NODE, REPOSITORIES_NODE, SLACK_NODE, connectionEdges, placeNodes, sourceEdges, toolNodes } from '@/modules/project-agents/utils/mapLayout';
 import { describeCron, parseCron, relativeTime, toCron } from '@/modules/project-agents/utils/schedule';
 
-const agent = (id: string, links: string[] = [], triggers: Agent['triggers'] = []) => ({
-  id, triggers, links: links.map((to) => ({ to, when: 'handoff' })),
+const agent = (id: string, links: string[] = [], triggers: Agent['triggers'] = [], uses: AgentConnection[] = []) => ({
+  id, triggers, uses, links: links.map((to) => ({ to, when: 'handoff' })),
 }) as unknown as Agent;
 
 const sources = { slack: true, jiraStatuses: ['To Do'] };
@@ -30,6 +30,36 @@ describe('agent map layout', () => {
   it('draws an arrow from Slack and Jira to the agents they start', () => {
     expect(sourceEdges([agent('a', [], [{ type: 'slack', contains: [], channels: [] }]), agent('b', [], [{ type: 'jira', statuses: [] }])]))
       .toEqual([{ from: SLACK_NODE, to: 'a' }, { from: JIRA_NODE, to: 'b' }]);
+  });
+});
+
+describe('what agents use', () => {
+  const managebook = agent('managebook', [], [], [
+    { name: 'Repositories', access: 'reads', via: 'local-repository', repositories: ['api'] },
+    { name: 'Jira', access: 'reads', via: 'cloud-mcp', repositories: [] },
+    { name: 'ManageBook', access: 'writes', via: 'local-script', repositories: [] },
+  ]);
+
+  it('reuses the Jira box and puts the other tools right of every agent', () => {
+    const at = placeNodes([managebook, agent('b', ['c']), agent('c')], { slack: false, jiraStatuses: null }, {});
+    expect(at[JIRA_NODE].x).toBeLessThan(at.managebook.x);
+    expect(at['tool:managebook'].x).toBeGreaterThan(at.c.x);
+    expect(at[REPOSITORIES_NODE].y).toBeGreaterThan(at['tool:managebook'].y);
+    expect(at[SLACK_NODE]).toBeUndefined();
+  });
+
+  it('says how each one is reached, once per box', () => {
+    expect(connectionEdges([managebook]).map(({ node, reads, writes, label }) => [node, reads, writes, label])).toEqual([
+      [REPOSITORIES_NODE, true, false, 'reads, local repository'],
+      [JIRA_NODE, true, false, 'reads, cloud MCP'],
+      ['tool:managebook', false, true, 'writes, local script'],
+    ]);
+    const twice = agent('a', [], [], [{ name: 'Slack', access: 'reads', via: 'cloud-mcp', repositories: [] }, { name: 'slack', access: 'writes', via: 'local-script', repositories: [] }]);
+    expect(connectionEdges([twice])).toEqual([{ agentId: 'a', node: SLACK_NODE, reads: true, writes: true, label: 'reads, cloud MCP / writes, local script' }]);
+  });
+
+  it('draws one box for a tool two agents share', () => {
+    expect(toolNodes([managebook, { ...managebook, id: 'other' }]).map((tool) => tool.name)).toEqual(['ManageBook', 'Repositories']);
   });
 });
 

@@ -10,6 +10,7 @@ import type { ProjectAgent } from '@/shared/types.js';
 import { agentFiles, nextScheduledAt, normalizeAgent } from '../services/agent-files.service.js';
 import { buildPrompt, enqueueRun, nextAgents, readReport } from '../services/agent-runner.service.js';
 import { checkTriggers, pickNew } from '../services/agent-scheduler.service.js';
+import { listRepositories } from '../services/repositories.service.js';
 import { parseShow, parseTimestamp } from '../services/systemd.service.js';
 
 const PROJECT = '/tmp/agents-test-project';
@@ -49,6 +50,38 @@ test('new agents are read-only with every skill unless told otherwise', () => {
   assert.equal(agent().skills, 'all');
   assert.equal(agent().startSessions, false);
   assert.equal(agent().notify, true);
+});
+
+test('what an agent uses is kept, with repositories only where they make sense', () => {
+  const { uses } = agent({ uses: [
+    { name: 'Jira', via: 'cloud-mcp', repositories: ['api'] },
+    { via: 'local-repository', repositories: ['api', 'api', ' app '] },
+    { name: 'ManageBook', access: 'writes', via: 'local-script' },
+  ] });
+  assert.deepEqual(uses, [
+    { name: 'Jira', access: 'reads', via: 'cloud-mcp', repositories: [] },
+    { name: 'Repositories', access: 'reads', via: 'local-repository', repositories: ['api', 'app'] },
+    { name: 'ManageBook', access: 'writes', via: 'local-script', repositories: [] },
+  ]);
+  assert.deepEqual(agent().uses, []);
+  assert.throws(() => agent({ uses: [{ name: 'Jira', via: 'magic' }] }), /not a way/);
+  assert.throws(() => agent({ uses: [{ via: 'cloud-mcp' }] }), /needs a name/);
+});
+
+test('repositories show whether their last update worked; worktrees are left out', () => {
+  const project = path.join(scratch, 'project');
+  const add = (name: string, fetched?: string) => {
+    fs.mkdirSync(path.join(project, name, '.git'), { recursive: true });
+    if (fetched !== undefined) fs.writeFileSync(path.join(project, name, '.git', 'FETCH_HEAD'), fetched);
+  };
+  add('works', 'abc branch main');
+  add('broken', '');
+  add('new');
+  fs.mkdirSync(path.join(project, 'worktree'));
+  fs.writeFileSync(path.join(project, 'worktree', '.git'), 'gitdir: elsewhere');
+  const found = listRepositories(project, [agent({ uses: [{ via: 'local-repository', repositories: ['works', 'gone'] }] })]);
+  assert.deepEqual(found.map(({ path: name, state }) => [name, state]), [['broken', 'failed'], ['gone', 'missing'], ['new', 'never'], ['works', 'ok']]);
+  assert.deepEqual(listRepositories(path.join(scratch, 'nowhere'), []), []);
 });
 
 test('bad settings are refused, and a broken file does not hide the others', () => {

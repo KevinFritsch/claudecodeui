@@ -17,12 +17,13 @@ import path from 'node:path';
 import { Cron } from 'croner';
 import matter from 'gray-matter';
 
-import type { AgentLink, AgentTrigger, ProjectAgent } from '@/shared/types.js';
+import type { AgentConnection, AgentLink, AgentTrigger, ProjectAgent } from '@/shared/types.js';
 import { AppError } from '@/shared/utils.js';
 
 const DEFAULT_TIMEZONE = 'Europe/Paris';
 const DEFAULT_MODEL = 'claude-sonnet-5-5';
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'];
+const CONNECTION_KINDS: ReadonlyArray<AgentConnection['via']> = ['cloud-mcp', 'local-mcp', 'local-repository', 'local-script'];
 const ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,47}$/;
 const UNIT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_.@-]{0,100}$/;
 
@@ -78,6 +79,21 @@ function readLink(value: unknown): AgentLink {
   return { to, when: raw.when === 'success' || raw.when === 'always' ? raw.when : 'handoff' };
 }
 
+function readConnection(value: unknown): AgentConnection {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  const via = CONNECTION_KINDS.find((kind) => kind === raw.via);
+  if (!via) throw invalid(`"${String(raw.via)}" is not a way to reach something. Use ${CONNECTION_KINDS.join(', ')}.`);
+  const isRepository = via === 'local-repository';
+  const name = text(raw.name, 40) || (isRepository ? 'Repositories' : '');
+  if (!name) throw invalid('Everything an agent uses needs a name.');
+  return {
+    name,
+    access: raw.access === 'writes' || raw.access === 'both' ? raw.access : 'reads',
+    via,
+    repositories: isRepository ? textList(raw.repositories).slice(0, 50) : [],
+  };
+}
+
 /** Used by the scheduler (is it due?) and the routes (when is it next?): the first run strictly after `after`. */
 export function nextScheduledAt(trigger: Extract<AgentTrigger, { type: 'schedule' }>, after: number): number | null {
   return new Cron(trigger.cron, { timezone: trigger.timezone, paused: true }).nextRun(new Date(after))?.getTime() ?? null;
@@ -104,6 +120,7 @@ export function normalizeAgent(id: string, input: Record<string, unknown>, instr
     // A job owned by systemd keeps its own timer.
     triggers: unit ? [] : (Array.isArray(input.triggers) ? input.triggers : []).map(readTrigger),
     links: [...new Map(links.map((link) => [link.to, link])).values()],
+    uses: (Array.isArray(input.uses) ? input.uses : []).slice(0, 20).map(readConnection),
     startSessions: input.startSessions === true,
     notify: input.notify !== false,
     maxRunsPerDay: wholeNumber(input.maxRunsPerDay, 24, 1, 500),

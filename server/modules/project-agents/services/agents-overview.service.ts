@@ -10,6 +10,7 @@ import { AppError } from '@/shared/utils.js';
 
 import { agentFiles, nextScheduledAt } from './agent-files.service.js';
 import { isLive } from './agent-runner.service.js';
+import { listRepositories } from './repositories.service.js';
 import { systemd } from './systemd.service.js';
 
 type AgentView = ProjectAgent & {
@@ -44,6 +45,7 @@ export async function getAgentsOverview(projectPath: string) {
     broken,
     layout: agentRunsDb.getLayout(projectPath),
     sources: getWorkSources(projectPath),
+    repositories: listRepositories(projectPath, agents),
     otherJobs: timers.filter((timer) => !placed.has(timer.unit)),
   };
 }
