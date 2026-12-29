@@ -103,6 +103,7 @@
           "src/shared/sessionPlacement.ts",
           "src/shared/signInRequired.ts",
           "src/shared/syntaxHighlighter.ts",
+          "src/shared/latexDelimiters.ts",
           "src/shared/spokenSessionNames.ts",
           "src/shared/serverClock.ts",
           "src/shared/pushRegistration.ts"

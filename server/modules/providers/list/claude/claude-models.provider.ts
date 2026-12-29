@@ -3,6 +3,8 @@ import { readFile } from 'node:fs/promises';
 import { sessionsDb } from '@/modules/database/index.js';
 import { ClaudeProviderAuth } from '@/modules/providers/list/claude/claude-auth.provider.js';
 import { bedrockModelsService } from '@/modules/providers/services/bedrock-models.service.js';
+import { claudeModelRestrictionsService } from '@/modules/providers/services/claude-model-restrictions.service.js';
+import type { ClaudeModelRestrictions } from '@/modules/providers/services/claude-model-restrictions.service.js';
 import type { IProviderModels } from '@/shared/interfaces.js';
 import type {
   BedrockFoundationModel,
@@ -80,8 +82,6 @@ const CLAUDE_PINNED_MODEL_OPTIONS: ProviderModelOption[] = [
     effort: buildPinnedModelEffort('high', EFFORT_LEVELS_WITH_XHIGH, { ultracode: true }),
   },
   {
-    // Kvn: newer than the bundled Claude Code release, which warns that it does not
-    // recognize the id but runs it; settings copied from Opus 5.5.
     value: 'claude-opus-5-6',
     label: 'Opus 5.6',
     description: 'Pinned to Opus 5.6, the current Opus release.',
@@ -118,9 +118,15 @@ const CLAUDE_PINNED_MODEL_OPTIONS: ProviderModelOption[] = [
     effort: buildPinnedModelEffort('high', EFFORT_LEVELS_WITHOUT_XHIGH, { ultracode: false }),
   },
   {
+    value: 'claude-sonnet-5-6',
+    label: 'Sonnet 5.6',
+    description: 'Pinned to Sonnet 5.6, the current Sonnet release.',
+    effort: buildPinnedModelEffort('medium', EFFORT_LEVELS_WITH_XHIGH, { ultracode: true }),
+  },
+  {
     value: 'claude-sonnet-5-5',
     label: 'Sonnet 5.5',
-    description: 'Pinned to Sonnet 5.5, the current Sonnet release.',
+    description: 'Pinned to Sonnet 5.5.',
     effort: buildPinnedModelEffort('medium', EFFORT_LEVELS_WITH_XHIGH, { ultracode: true }),
   },
   {
@@ -155,11 +161,12 @@ const KVN_MODEL_IDS = [
   'claude-fable-5-1',
   'claude-opus-5-6',
   'claude-opus-5-5',
+  'claude-sonnet-5-6',
   'claude-sonnet-5-5',
   'claude-haiku-5-5',
   'claude-haiku-4-5-20251001',
 ];
-const KVN_ONE_MILLION_CONTEXT = new Set(['claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-5']);
+const KVN_ONE_MILLION_CONTEXT = new Set(['claude-opus-5-6', 'claude-opus-5-5', 'claude-sonnet-5-6', 'claude-sonnet-5-5']);
 
 const KVN_MODEL_OPTIONS: ProviderModelOption[] = KVN_MODEL_IDS.flatMap((id) => {
   const option = CLAUDE_PINNED_MODEL_OPTIONS.find((candidate) => candidate.value === id);
@@ -180,7 +187,7 @@ export const CLAUDE_PREDEFINED_MODELS: ProviderModelsDefinition = {
     {
       value: 'default',
       label: 'Default (recommended)',
-      description: 'Use the recommended model for your Claude account and deployment.',
+      description: 'Use the model set in your Claude settings, or the recommended one for your account.',
       effort: {
         default: 'high',
         values: [
@@ -386,16 +393,20 @@ const buildClaudeBedrockModelOptions = (
 type ClaudeProviderModelsDependencies = {
   readBedrockTarget?: () => Promise<BedrockTarget | null>;
   loadBedrockCatalog?: typeof bedrockModelsService.loadCatalog;
+  readModelRestrictions?: () => Promise<ClaudeModelRestrictions | null>;
 };
 
 export class ClaudeProviderModels implements IProviderModels {
   private readonly readBedrockTarget: () => Promise<BedrockTarget | null>;
   private readonly loadBedrockCatalog: typeof bedrockModelsService.loadCatalog;
+  private readonly readModelRestrictions: () => Promise<ClaudeModelRestrictions | null>;
 
   constructor(dependencies: ClaudeProviderModelsDependencies = {}) {
     this.readBedrockTarget = dependencies.readBedrockTarget
       ?? (() => new ClaudeProviderAuth().readBedrockTarget());
     this.loadBedrockCatalog = dependencies.loadBedrockCatalog ?? bedrockModelsService.loadCatalog;
+    this.readModelRestrictions = dependencies.readModelRestrictions
+      ?? (() => claudeModelRestrictionsService.read());
   }
 
   async getSupportedModels(): Promise<ProviderModelsDefinition> {
@@ -419,11 +430,32 @@ export class ClaudeProviderModels implements IProviderModels {
   }
 
   /**
+   * The CLI's model restrictions as a filter for rows from outside this
+   * adapter's catalog: the Providers service applies it to the user's own models.
+   */
+  async readModelFilter(): Promise<(options: ProviderModelOption[]) => ProviderModelOption[]> {
+    const restrictions = await this.readModelRestrictions();
+    return (options) => claudeModelRestrictionsService.filterOptions(options, restrictions);
+  }
+
+  /**
+   * The catalog the picker shows: every model CloudCLI knows, less the ones the
+   * CLI's own model restrictions (`availableModels`, `deniedModels`) rule out.
+   */
+  private async readCatalog(refresh: boolean): Promise<ProviderModelsDefinition> {
+    const catalog = await this.readUnrestrictedCatalog(refresh);
+    const restrictions = await this.readModelRestrictions();
+    return restrictions
+      ? { ...catalog, OPTIONS: claudeModelRestrictionsService.filterOptions(catalog.OPTIONS, restrictions) }
+      : catalog;
+  }
+
+  /**
    * The built-in catalog, or while the CLI runs on Amazon Bedrock the alias
    * rows followed by the models Bedrock lists. Until a listing has succeeded
    * the built-in catalog stands in.
    */
-  private async readCatalog(refresh: boolean): Promise<ProviderModelsDefinition> {
+  private async readUnrestrictedCatalog(refresh: boolean): Promise<ProviderModelsDefinition> {
     const target = await this.readBedrockTarget();
     if (!target) {
       return CLAUDE_PREDEFINED_MODELS;

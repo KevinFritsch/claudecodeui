@@ -13,7 +13,7 @@ import { MarkdownImage } from '@/modules/chat/transcript/MarkdownImage';
 import { FileRefLink } from '@/modules/chat/transcript/FileRefLink';
 import { looksLikeServerPath } from '@/modules/chat/utils/workspaceFiles';
 import { normalizeInlineCodeFences } from '@/modules/chat/utils/chatFormatting';
-import { normalizeLatexDelimiters } from '@/modules/chat/utils/latexDelimiters';
+import { normalizeLatexDelimiters } from '@/shared/latexDelimiters';
 import { copyTextToClipboard } from '@/shared/utils';
 import { SyntaxHighlighter } from '@/shared/syntaxHighlighter';
 import { buildSyntaxTheme } from '@/modules/chat/utils/syntaxHighlightTheme';
