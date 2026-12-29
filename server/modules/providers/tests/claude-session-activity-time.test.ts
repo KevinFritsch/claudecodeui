@@ -104,7 +104,11 @@ test('rows the CLI injects on its own, and rows that are not turns, do not date 
 });
 
 test('a transcript without a dated turn keeps the time the file was last written', { concurrency: false }, async () => {
-  const undated = row({ type: 'user', uuid: 'u1', parentUuid: null, cwd: '/workspace/demo', message: { role: 'user', content: 'hello' } });
+  // Kvn: with a reply, since the fork leaves an unanswered one-message transcript out of the sidebar.
+  const undated = [
+    row({ type: 'user', uuid: 'u1', parentUuid: null, cwd: '/workspace/demo', message: { role: 'user', content: 'hello' } }),
+    row({ type: 'assistant', uuid: 'a1', parentUuid: 'u1', message: { role: 'assistant', content: [{ type: 'text', text: 'Hi there.' }] } }),
+  ].join('');
 
   await withTranscript(undated + IDLE_ROWS, async ({ transcriptPath, synchronizer }) => {
     await utimes(transcriptPath, IDLE_WRITE_AT, IDLE_WRITE_AT);

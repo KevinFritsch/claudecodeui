@@ -9,15 +9,24 @@ import { claudeModelRestrictionsService } from '@/modules/providers/services/cla
 import type { ClaudeModelRestrictions } from '@/modules/providers/services/claude-model-restrictions.service.js';
 
 /** The picker rows left once `restrictions` are applied to the built-in catalog. */
+// Kvn: the fork's picker drops the aliases and older versions, so these tests run on upstream's
+// v1.37.15 catalog ids, which exercise every rule (aliases stepping down, version families).
+const UPSTREAM_CATALOG = [
+  'default', 'best', 'fable', 'sonnet', 'sonnet[1m]', 'opus', 'opus[1m]', 'haiku', 'opusplan',
+  'claude-fable-5-2', 'claude-fable-5-1', 'claude-fable-5', 'claude-opus-5-6', 'claude-opus-5-5', 'claude-opus-5',
+  'claude-opus-4-8', 'claude-opus-4-7', 'claude-opus-4-6', 'claude-sonnet-5-6', 'claude-sonnet-5-5', 'claude-sonnet-5',
+  'claude-sonnet-4-6', 'claude-haiku-5-5', 'claude-haiku-4-5-20251001',
+].map((value) => ({ value, label: value }));
+
 const allowedValues = (restrictions: Partial<ClaudeModelRestrictions> | null): string[] =>
   claudeModelRestrictionsService
     .filterOptions(
-      CLAUDE_PREDEFINED_MODELS.OPTIONS,
+      UPSTREAM_CATALOG,
       restrictions ? { match: 'prefix', denied: [], ...restrictions } : null,
     )
     .map((option) => option.value);
 
-const allValues = CLAUDE_PREDEFINED_MODELS.OPTIONS.map((option) => option.value);
+const allValues = UPSTREAM_CATALOG.map((option) => option.value);
 
 /** Writes settings files into a temporary folder and reads the restrictions from them. */
 async function readRestrictionsFrom(files: { remote?: unknown; managed?: unknown; user?: unknown }) {
@@ -244,10 +253,11 @@ test('the Claude model catalog is served with the restrictions applied', async (
   const catalog = await models.getSupportedModels();
 
   assert.equal(catalog.DEFAULT, CLAUDE_PREDEFINED_MODELS.DEFAULT);
+  const builtIn = CLAUDE_PREDEFINED_MODELS.OPTIONS.map((option) => option.value);
   assert.deepEqual(
     catalog.OPTIONS.map((option) => option.value),
-    allValues.filter((value) => value === 'default' || value.includes('sonnet')),
+    builtIn.filter((value) => value === 'default' || value.includes('sonnet')),
   );
   // The shared built-in catalog itself is left as it was.
-  assert.equal(CLAUDE_PREDEFINED_MODELS.OPTIONS.length, allValues.length);
+  assert.equal(CLAUDE_PREDEFINED_MODELS.OPTIONS.length, builtIn.length);
 });
