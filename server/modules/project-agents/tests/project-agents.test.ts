@@ -56,12 +56,12 @@ test('what an agent uses is kept, with repositories only where they make sense',
   const { uses } = agent({ uses: [
     { name: 'Jira', via: 'cloud-mcp', repositories: ['api'] },
     { via: 'local-repository', repositories: ['api', 'api', ' app '] },
-    { name: 'ManageBook', access: 'writes', via: 'local-script' },
+    { name: 'ManageBook', access: 'writes', via: 'local-script', bySessions: true },
   ] });
   assert.deepEqual(uses, [
-    { name: 'Jira', access: 'reads', via: 'cloud-mcp', repositories: [] },
-    { name: 'Repositories', access: 'reads', via: 'local-repository', repositories: ['api', 'app'] },
-    { name: 'ManageBook', access: 'writes', via: 'local-script', repositories: [] },
+    { name: 'Jira', access: 'reads', via: 'cloud-mcp', bySessions: false, repositories: [] },
+    { name: 'Repositories', access: 'reads', via: 'local-repository', bySessions: false, repositories: ['api', 'app'] },
+    { name: 'ManageBook', access: 'writes', via: 'local-script', bySessions: true, repositories: [] },
   ]);
   assert.deepEqual(agent().uses, []);
   assert.throws(() => agent({ uses: [{ name: 'Jira', via: 'magic' }] }), /not a way/);

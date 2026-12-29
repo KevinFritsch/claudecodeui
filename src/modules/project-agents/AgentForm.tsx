@@ -201,7 +201,7 @@ const VIA_OPTIONS: Array<{ value: AgentConnection['via']; label: string }> = [
   { value: 'local-script', label: 'Local script' },
 ];
 
-function ConnectionRow({ connection, repositories, onChange, onRemove }: { connection: AgentConnection; repositories: string[]; onChange: (connection: AgentConnection) => void; onRemove: () => void }) {
+function ConnectionRow({ connection, repositories, canStartSessions, onChange, onRemove }: { connection: AgentConnection; repositories: string[]; canStartSessions: boolean; onChange: (connection: AgentConnection) => void; onRemove: () => void }) {
   const isRepository = connection.via === 'local-repository';
   const toggle = (path: string) => onChange({
     ...connection,
@@ -223,6 +223,12 @@ function ConnectionRow({ connection, repositories, onChange, onRemove }: { conne
           {VIA_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </div>
+      {(canStartSessions || connection.bySessions) && (
+        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+          <input type="checkbox" checked={connection.bySessions} onChange={(event) => onChange({ ...connection, bySessions: event.target.checked })} className="accent-primary" />
+          Used by the sessions it starts, not by the agent itself
+        </label>
+      )}
       {isRepository && (
         <div className="flex flex-wrap gap-1.5">
           {[...new Set([...repositories, ...connection.repositories])].map((path) => {
@@ -364,14 +370,15 @@ export function AgentForm({ projectPath, initial, isNew, sources, repositories, 
             key={index}
             connection={connection}
             repositories={repositories.map((repository) => repository.path)}
+            canStartSessions={draft.startSessions}
             onChange={(next) => change({ uses: draft.uses.map((other, at) => (at === index ? next : other)) })}
             onRemove={() => change({ uses: draft.uses.filter((_, at) => at !== index) })}
           />
         ))}
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={SMALL_BUTTON} onClick={() => change({ uses: [...draft.uses, { name: '', access: 'reads', via: 'cloud-mcp', repositories: [] }] })}><Plus className="h-3.5 w-3.5" />Tool</button>
+          <button type="button" className={SMALL_BUTTON} onClick={() => change({ uses: [...draft.uses, { name: '', access: 'reads', via: 'cloud-mcp', bySessions: false, repositories: [] }] })}><Plus className="h-3.5 w-3.5" />Tool</button>
           {!draft.uses.some((connection) => connection.via === 'local-repository') && (
-            <button type="button" className={SMALL_BUTTON} onClick={() => change({ uses: [...draft.uses, { name: 'Repositories', access: 'reads', via: 'local-repository', repositories: [] }] })}><Plus className="h-3.5 w-3.5" />Repositories</button>
+            <button type="button" className={SMALL_BUTTON} onClick={() => change({ uses: [...draft.uses, { name: 'Repositories', access: 'reads', via: 'local-repository', bySessions: false, repositories: [] }] })}><Plus className="h-3.5 w-3.5" />Repositories</button>
           )}
         </div>
       </Group>

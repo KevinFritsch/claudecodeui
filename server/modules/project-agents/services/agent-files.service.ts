@@ -90,6 +90,7 @@ function readConnection(value: unknown): AgentConnection {
     name,
     access: raw.access === 'writes' || raw.access === 'both' ? raw.access : 'reads',
     via,
+    bySessions: raw.bySessions === true,
     repositories: isRepository ? textList(raw.repositories).slice(0, 50) : [],
   };
 }

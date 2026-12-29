@@ -6,13 +6,17 @@ export const REPOSITORIES_NODE = 'tool:repositories';
 
 const COLUMN_WIDTH = 330;
 const ROW_HEIGHT = 160;
-/** Room for the "reads, cloud MCP" label before the tools on the right. */
-const TOOL_GAP = 110;
+/** Room for the "its sessions read, local MCP" label before the tools on the right. */
+const TOOL_GAP = 150;
 
 const VIA_LABEL: Record<AgentConnection['via'], string> = {
   'cloud-mcp': 'cloud MCP', 'local-mcp': 'local MCP', 'local-repository': 'local repository', 'local-script': 'local script',
 };
-const ACCESS_LABEL: Record<AgentConnection['access'], string> = { reads: 'reads', writes: 'writes', both: 'reads and writes' };
+const ACCESS_LABEL: Record<AgentConnection['access'], { agent: string; sessions: string }> = {
+  reads: { agent: 'reads', sessions: 'its sessions read' },
+  writes: { agent: 'writes', sessions: 'its sessions write' },
+  both: { agent: 'reads and writes', sessions: 'its sessions read and write' },
+};
 
 /** The box a connection leads to: Slack and Jira keep the one they start agents from, all repositories share one. */
 export function connectionNode(connection: AgentConnection): string {
@@ -33,7 +37,7 @@ export function connectionEdges(agents: Agent[]): Array<{ agentId: string; node:
       node,
       reads: connections.some(({ access }) => access !== 'writes'),
       writes: connections.some(({ access }) => access !== 'reads'),
-      label: connections.map(({ access, via }) => `${ACCESS_LABEL[access]}, ${VIA_LABEL[via]}`).join(' / '),
+      label: connections.map(({ access, via, bySessions }) => `${ACCESS_LABEL[access][bySessions ? 'sessions' : 'agent']}, ${VIA_LABEL[via]}`).join(' / '),
     }));
   });
 }

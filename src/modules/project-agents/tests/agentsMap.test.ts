@@ -35,9 +35,9 @@ describe('agent map layout', () => {
 
 describe('what agents use', () => {
   const managebook = agent('managebook', [], [], [
-    { name: 'Repositories', access: 'reads', via: 'local-repository', repositories: ['api'] },
-    { name: 'Jira', access: 'reads', via: 'cloud-mcp', repositories: [] },
-    { name: 'ManageBook', access: 'writes', via: 'local-script', repositories: [] },
+    { name: 'Repositories', access: 'reads', via: 'local-repository', bySessions: false, repositories: ['api'] },
+    { name: 'Jira', access: 'reads', via: 'cloud-mcp', bySessions: false, repositories: [] },
+    { name: 'ManageBook', access: 'writes', via: 'local-script', bySessions: false, repositories: [] },
   ]);
 
   it('reuses the Jira box and puts the other tools right of every agent', () => {
@@ -54,8 +54,13 @@ describe('what agents use', () => {
       [JIRA_NODE, true, false, 'reads, cloud MCP'],
       ['tool:managebook', false, true, 'writes, local script'],
     ]);
-    const twice = agent('a', [], [], [{ name: 'Slack', access: 'reads', via: 'cloud-mcp', repositories: [] }, { name: 'slack', access: 'writes', via: 'local-script', repositories: [] }]);
+    const twice = agent('a', [], [], [{ name: 'Slack', access: 'reads', via: 'cloud-mcp', bySessions: false, repositories: [] }, { name: 'slack', access: 'writes', via: 'local-script', bySessions: false, repositories: [] }]);
     expect(connectionEdges([twice])).toEqual([{ agentId: 'a', node: SLACK_NODE, reads: true, writes: true, label: 'reads, cloud MCP / writes, local script' }]);
+  });
+
+  it('says when its sessions use it rather than the agent', () => {
+    const triage = agent('t', [], [], [{ name: 'GolfN database', access: 'reads', via: 'local-mcp', bySessions: true, repositories: [] }]);
+    expect(connectionEdges([triage])[0].label).toBe('its sessions read, local MCP');
   });
 
   it('draws one box for a tool two agents share', () => {

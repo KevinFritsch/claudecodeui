@@ -12,6 +12,8 @@ export type AgentConnection = {
   name: string;
   access: 'reads' | 'writes' | 'both';
   via: 'cloud-mcp' | 'local-mcp' | 'local-repository' | 'local-script';
+  /** The chat sessions it starts use this, not the agent itself. */
+  bySessions: boolean;
   /** Folders, relative to the project; only for `local-repository`. */
   repositories: string[];
 };
