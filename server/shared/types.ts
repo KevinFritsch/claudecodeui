@@ -1968,6 +1968,21 @@ export type AgentTrigger =
 export type AgentLink = { to: string; when: 'handoff' | 'success' | 'always' };
 
 /**
+ * Something an agent reads from or writes to, drawn on the map. It only
+ * describes the agent and grants nothing. `repositories` (folders, relative to
+ * the project or absolute) is filled in only for `local-repository`.
+ */
+export type AgentConnection = {
+  name: string;
+  access: 'reads' | 'writes' | 'both';
+  via: 'cloud-mcp' | 'local-mcp' | 'local-repository' | 'local-script';
+  repositories: string[];
+};
+
+/** A git repository on this server. `failed`: the last `git fetch` got nothing, so its history may be old. */
+export type AgentRepository = { path: string; state: 'ok' | 'failed' | 'never' | 'missing'; checkedAt: number | null };
+
+/**
  * One agent, as stored in its MD file: the frontmatter holds every field but
  * `id` (the file name) and `instructions` (the body). `unit` names an existing
  * systemd user service shown on the map instead of a Claude run started here.
@@ -1986,6 +2001,7 @@ export type ProjectAgent = {
   tools: string[];
   triggers: AgentTrigger[];
   links: AgentLink[];
+  uses: AgentConnection[];
   /** May ask for normal chat sessions in its report; they show in the user's session list. */
   startSessions: boolean;
   /** Tell the user when a run, or a session it started, needs them. */

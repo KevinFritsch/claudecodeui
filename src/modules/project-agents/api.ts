@@ -7,6 +7,18 @@ export type AgentTrigger =
 
 export type LinkCondition = 'handoff' | 'success' | 'always';
 
+/** Something an agent reads from or writes to. Only drawn on the map; it grants no access. */
+export type AgentConnection = {
+  name: string;
+  access: 'reads' | 'writes' | 'both';
+  via: 'cloud-mcp' | 'local-mcp' | 'local-repository' | 'local-script';
+  /** Folders, relative to the project; only for `local-repository`. */
+  repositories: string[];
+};
+
+/** `failed`: the last `git fetch` got nothing, so its history may be old. */
+export type AgentRepository = { path: string; state: 'ok' | 'failed' | 'never' | 'missing'; checkedAt: number | null };
+
 /** What the form edits and the MD file stores. */
 export type AgentSettings = {
   name: string;
@@ -19,6 +31,7 @@ export type AgentSettings = {
   tools: string[];
   triggers: AgentTrigger[];
   links: Array<{ to: string; when: LinkCondition }>;
+  uses: AgentConnection[];
   /** May start normal chat sessions, shown in the sidebar. */
   startSessions: boolean;
   /** Show in the bell when it needs the user or a session it started is ready. */
@@ -61,6 +74,8 @@ export type AgentsOverview = {
   broken: Array<{ id: string; file: string; error: string }>;
   layout: Record<string, { x: number; y: number }>;
   sources: { slack: boolean; jiraStatuses: string[] | null };
+  /** The project's repositories on this server, plus any other one its agents use. */
+  repositories: AgentRepository[];
   otherJobs: Array<{ unit: string; description: string; nextRunAt: number | null }>;
 };
 

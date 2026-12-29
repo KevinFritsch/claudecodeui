@@ -16,7 +16,7 @@ type AgentsPanelProps = {
 
 const NEW_AGENT: AgentSettings = {
   name: '', description: '', enabled: true, model: 'claude-sonnet-5-5', effort: 'medium', access: 'read', startSessions: false, notify: true, skills: 'all', tools: [],
-  triggers: [], links: [], maxRunsPerDay: 24, timeoutMinutes: 30, unit: null, instructions: '',
+  triggers: [], links: [], uses: [], maxRunsPerDay: 24, timeoutMinutes: 30, unit: null, instructions: '',
 };
 
 const HEADER_BUTTON = 'inline-flex h-8 items-center gap-1 rounded-lg border border-border px-2.5 text-xs font-medium text-foreground hover:bg-accent disabled:opacity-50';
@@ -45,11 +45,12 @@ type AgentDetailsProps = AgentsPanelProps & {
   /** The run to unfold, when a notification led here. */
   runId: string | null;
   sources: AgentsOverview['sources'];
+  repositories: AgentsOverview['repositories'];
   act: <T>(change: () => Promise<T>) => Promise<T | undefined>;
   onClose: () => void;
 };
 
-function AgentDetails({ projectPath, agent, runId, sources, act, onOpenSession, onClose }: AgentDetailsProps) {
+function AgentDetails({ projectPath, agent, runId, sources, repositories, act, onOpenSession, onClose }: AgentDetailsProps) {
   // Which half of the side panel is showing.
   const [view, setView] = useState<'activity' | 'settings'>('activity');
   // An optional message for the next manual run.
@@ -94,6 +95,7 @@ function AgentDetails({ projectPath, agent, runId, sources, act, onOpenSession, 
               initial={settingsOf(agent)}
               isNew={false}
               sources={sources}
+              repositories={repositories}
               // Links and on/off are changed elsewhere; sending them back could undo a change made meanwhile.
               onSave={async ({ links: _links, enabled: _enabled, ...changes }) => Boolean(await act(() => agentsApi.update(projectPath, agent.id, changes)))}
             />
@@ -221,12 +223,12 @@ export default function AgentsPanel({ projectPath, onOpenSession }: AgentsPanelP
         {(selectedAgent || selection?.kind === 'new') && (
           <aside className="absolute inset-0 z-20 flex flex-col bg-background md:static md:w-[26rem] md:shrink-0 md:border-l md:border-border">
             {selectedAgent ? (
-              <AgentDetails key={`${selectedAgent.id}:${selectedRunId ?? ''}`} projectPath={projectPath} agent={selectedAgent} runId={selectedRunId} sources={data.sources} act={act} onOpenSession={onOpenSession} onClose={() => setSelection(null)} />
+              <AgentDetails key={`${selectedAgent.id}:${selectedRunId ?? ''}`} projectPath={projectPath} agent={selectedAgent} runId={selectedRunId} sources={data.sources} repositories={data.repositories} act={act} onOpenSession={onOpenSession} onClose={() => setSelection(null)} />
             ) : (
               <>
                 <div className="flex items-center border-b border-border p-4"><h2 className="flex-1 text-base font-semibold text-foreground">New agent</h2><button type="button" onClick={() => setSelection(null)} aria-label="Close" className="rounded p-1 text-muted-foreground hover:bg-accent"><X className="h-4 w-4" /></button></div>
                 <div className="min-h-0 flex-1 overflow-y-auto">
-                  <AgentFormForNew projectPath={projectPath} sources={data.sources} act={act} onCreated={(id) => setSelection({ kind: 'agent', id })} onCancel={() => setSelection(null)} />
+                  <AgentFormForNew projectPath={projectPath} sources={data.sources} repositories={data.repositories} act={act} onCreated={(id) => setSelection({ kind: 'agent', id })} onCancel={() => setSelection(null)} />
                 </div>
               </>
             )}
@@ -248,13 +250,14 @@ export default function AgentsPanel({ projectPath, onOpenSession }: AgentsPanelP
   );
 }
 
-function AgentFormForNew({ projectPath, sources, act, onCreated, onCancel }: Pick<AgentDetailsProps, 'projectPath' | 'sources' | 'act'> & { onCreated: (id: string) => void; onCancel: () => void }) {
+function AgentFormForNew({ projectPath, sources, repositories, act, onCreated, onCancel }: Pick<AgentDetailsProps, 'projectPath' | 'sources' | 'repositories' | 'act'> & { onCreated: (id: string) => void; onCancel: () => void }) {
   return (
     <AgentForm
       projectPath={projectPath}
       initial={NEW_AGENT}
       isNew
       sources={sources}
+      repositories={repositories}
       onCancel={onCancel}
       onSave={async (settings) => {
         const created = await act(() => agentsApi.create(projectPath, settings));

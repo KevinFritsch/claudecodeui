@@ -1,7 +1,7 @@
 import { Clock, Hash, Loader2, Plus, Sparkles, Ticket, Trash2, TriangleAlert } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
-import { agentsApi, type AgentSettings, type AgentTrigger, type AgentsOverview } from '@/modules/project-agents/api';
+import { agentsApi, type AgentConnection, type AgentSettings, type AgentTrigger, type AgentsOverview } from '@/modules/project-agents/api';
 import { DAY_NAMES, parseCron, toCron, type ScheduleForm } from '@/modules/project-agents/utils/schedule';
 import { api } from '@/shared/api';
 
@@ -10,6 +10,7 @@ type AgentFormProps = {
   initial: AgentSettings;
   isNew: boolean;
   sources: AgentsOverview['sources'];
+  repositories: AgentsOverview['repositories'];
   onSave: (settings: AgentSettings) => Promise<boolean>;
   onCancel?: () => void;
 };
@@ -193,8 +194,53 @@ function SkillPicker({ projectPath, value, onChange }: { projectPath: string; va
   );
 }
 
+const VIA_OPTIONS: Array<{ value: AgentConnection['via']; label: string }> = [
+  { value: 'cloud-mcp', label: 'Cloud MCP (claude.ai)' },
+  { value: 'local-mcp', label: 'Local MCP' },
+  { value: 'local-repository', label: 'Local repository' },
+  { value: 'local-script', label: 'Local script' },
+];
+
+function ConnectionRow({ connection, repositories, onChange, onRemove }: { connection: AgentConnection; repositories: string[]; onChange: (connection: AgentConnection) => void; onRemove: () => void }) {
+  const isRepository = connection.via === 'local-repository';
+  const toggle = (path: string) => onChange({
+    ...connection,
+    repositories: connection.repositories.includes(path) ? connection.repositories.filter((other) => other !== path) : [...connection.repositories, path],
+  });
+  return (
+    <div className="space-y-2 rounded-lg border border-border p-2.5">
+      <div className="flex items-center gap-2">
+        <input required maxLength={40} aria-label="Name" value={connection.name} placeholder="Jira, ManageBook…" onChange={(event) => onChange({ ...connection, name: event.target.value })} className={FIELD} />
+        <button type="button" onClick={onRemove} aria-label={`Remove ${connection.name || 'this'}`} className="rounded p-1 text-muted-foreground hover:bg-accent hover:text-foreground"><Trash2 className="h-3.5 w-3.5" /></button>
+      </div>
+      <div className="flex gap-2">
+        <select aria-label="Reads or writes" value={connection.access} onChange={(event) => onChange({ ...connection, access: event.target.value as AgentConnection['access'] })} className={FIELD}>
+          <option value="reads">Reads</option>
+          <option value="writes">Writes</option>
+          <option value="both">Reads and writes</option>
+        </select>
+        <select aria-label="How it is reached" value={connection.via} onChange={(event) => onChange({ ...connection, via: event.target.value as AgentConnection['via'] })} className={FIELD}>
+          {VIA_OPTIONS.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </div>
+      {isRepository && (
+        <div className="flex flex-wrap gap-1.5">
+          {[...new Set([...repositories, ...connection.repositories])].map((path) => {
+            const isOn = connection.repositories.includes(path);
+            return (
+              <button key={path} type="button" aria-pressed={isOn} onClick={() => toggle(path)} className={`rounded-full border px-2 py-0.5 text-xs ${isOn ? 'border-primary bg-primary/10 text-primary' : 'border-border text-muted-foreground hover:text-foreground'}`}>
+                {path === '.' ? 'This project' : path}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 /** Rendered by AgentsPanel to create an agent or edit its MD file. */
-export function AgentForm({ projectPath, initial, isNew, sources, onSave, onCancel }: AgentFormProps) {
+export function AgentForm({ projectPath, initial, isNew, sources, repositories, onSave, onCancel }: AgentFormProps) {
   // The edits not saved yet.
   const [draft, setDraft] = useState(initial);
   // The plain-words description Claude turns into a filled-in form.
@@ -310,6 +356,25 @@ export function AgentForm({ projectPath, initial, isNew, sources, onSave, onCanc
           </details>
         </>
       )}
+
+      <Group title="Uses">
+        <p className="text-xs text-muted-foreground">Shown on the map as dashed lines. This does not give the agent any access.</p>
+        {draft.uses.map((connection, index) => (
+          <ConnectionRow
+            key={index}
+            connection={connection}
+            repositories={repositories.map((repository) => repository.path)}
+            onChange={(next) => change({ uses: draft.uses.map((other, at) => (at === index ? next : other)) })}
+            onRemove={() => change({ uses: draft.uses.filter((_, at) => at !== index) })}
+          />
+        ))}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className={SMALL_BUTTON} onClick={() => change({ uses: [...draft.uses, { name: '', access: 'reads', via: 'cloud-mcp', repositories: [] }] })}><Plus className="h-3.5 w-3.5" />Tool</button>
+          {!draft.uses.some((connection) => connection.via === 'local-repository') && (
+            <button type="button" className={SMALL_BUTTON} onClick={() => change({ uses: [...draft.uses, { name: 'Repositories', access: 'reads', via: 'local-repository', repositories: [] }] })}><Plus className="h-3.5 w-3.5" />Repositories</button>
+          )}
+        </div>
+      </Group>
 
       <Check label="Enable notifications" detail={draft.unit ? 'The bell tells you when this job fails.' : 'The bell tells you when it needs you, when it fails, and when a session it started is ready.'} isOn={draft.notify} onChange={(notify) => change({ notify })} />
 
