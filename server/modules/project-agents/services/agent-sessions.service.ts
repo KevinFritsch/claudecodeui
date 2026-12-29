@@ -119,6 +119,26 @@ export async function startAgentSessions(run: AgentRun, agent: ProjectAgent, req
   nextTurn();
 }
 
+/**
+ * Kvn: starts an ordinary chat session that the user asked for from the UI
+ * (e.g. "merge the upstream update" after the in-app update failed), and runs
+ * its first message. Returns once the session exists; the turn keeps going.
+ */
+export async function startChatSession(input: { projectPath: string; title: string; content: string; model?: string }): Promise<string> {
+  if (!runtime) throw new Error('The chat service is not running.');
+  const sessionId = randomUUID();
+  sessionsDb.createAppSession(sessionId, 'claude', input.projectPath, input.title);
+  await broadcastSessionUpserted(sessionId);
+  const gateway = runtime;
+  void runDetachedChatTurn({
+    sessionId,
+    userId: userDb.getFirstUser()?.id ?? null,
+    content: input.content,
+    options: { model: input.model ?? MODEL, effort: 'default', permissionMode: 'auto' },
+  }, { runtime: gateway }).catch((error: Error) => console.error('[chat-session] first turn failed:', error.message));
+  return sessionId;
+}
+
 /** Started with the server. */
 export function initializeAgentSessions(gateway: ProviderRuntimeGateway): void {
   runtime = gateway;

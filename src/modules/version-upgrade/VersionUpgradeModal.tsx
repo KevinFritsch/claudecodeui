@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next";
 import { api } from "@/shared/api";
 import type { ReleaseInfo,InstallMode } from "@/shared/types";
 import { copyTextToClipboard,IS_PLATFORM } from "@/shared/utils";
+import { openAgentSession } from "@/modules/project-agents";
 
 type VersionUpgradeModalProps = {
     isOpen: boolean;
@@ -37,6 +38,10 @@ export function VersionUpgradeModal({
     const [updateOutput, setUpdateOutput] = useState('');
     const [updateError, setUpdateError] = useState('');
     const [reloadCountdown, setReloadCountdown] = useState<number | null>(null);
+    // Kvn: the failed update's raw output, handed to the merge chat.
+    const [failureLog, setFailureLog] = useState('');
+    const [isStartingSession, setIsStartingSession] = useState(false);
+    const [sessionError, setSessionError] = useState('');
 
     useEffect(() => {
         if (!IS_PLATFORM || reloadCountdown === null) {
@@ -70,6 +75,8 @@ export function VersionUpgradeModal({
         setUpdateOutput(t('versionUpdate.startingUpdate') + '\n');
         setReloadCountdown(IS_PLATFORM ? RELOAD_COUNTDOWN_START : null);
         setUpdateError('');
+        setFailureLog('');
+        setSessionError('');
 
         try {
             // Call the backend API to run the update command
@@ -79,7 +86,7 @@ export function VersionUpgradeModal({
             // page instead of JSON — e.g. while a hosted/Docker deployment
             // restarts mid-update — so never parse the body blindly.
             const rawBody = await response.text();
-            let data: { output?: string; error?: string } | null = null;
+            let data: { output?: string; error?: string; errorOutput?: string } | null = null;
             try {
                 data = JSON.parse(rawBody);
             } catch {
@@ -109,6 +116,7 @@ export function VersionUpgradeModal({
                 }
             } else {
                 setReloadCountdown(null);
+                setFailureLog([data.output, data.errorOutput].filter(Boolean).join('\n'));
                 setUpdateError(data.error || t('versionUpdate.updateFailed'));
                 setUpdateOutput(prev => prev + '\n❌ ' + t('versionUpdate.updateFailed') + ': ' + (data.error || t('versionUpdate.unknownError')) + '\n');
             }
@@ -126,6 +134,30 @@ export function VersionUpgradeModal({
             setIsUpdating(false);
         }
     }, [t]);
+
+    // Kvn: hand the failed update to a chat in the project that holds this checkout.
+    const handleStartUpdateSession = useCallback(async () => {
+        setIsStartingSession(true);
+        setSessionError('');
+        try {
+            const response = await api.system.startUpdateSession({
+                currentVersion,
+                latestVersion,
+                log: [failureLog, updateError].filter(Boolean).join('\n'),
+            });
+            const data = await response.json().catch(() => null) as { sessionId?: string; error?: { message?: string } | string } | null;
+            if (!response.ok || !data?.sessionId) {
+                const message = typeof data?.error === 'string' ? data.error : data?.error?.message;
+                throw new Error(message || `HTTP ${response.status}`);
+            }
+            onClose();
+            openAgentSession(data.sessionId);
+        } catch (error) {
+            setSessionError(error instanceof Error ? error.message : String(error));
+        } finally {
+            setIsStartingSession(false);
+        }
+    }, [currentVersion, failureLog, latestVersion, onClose, updateError]);
 
     if (!isOpen) return null;
 
@@ -225,6 +257,11 @@ export function VersionUpgradeModal({
                                 {updateError}
                             </div>
                         )}
+                        {sessionError && (
+                            <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/40 dark:bg-red-900/20 dark:text-red-200">
+                                Could not start the update chat: {sessionError}
+                            </div>
+                        )}
                     </div>
                 )}
 
@@ -251,6 +288,19 @@ export function VersionUpgradeModal({
                     >
                         {updateOutput ? t('versionUpdate.buttons.close') : t('versionUpdate.buttons.later')}
                     </button>
+                    {updateError && !isUpdating && !IS_PLATFORM && (
+                        <button
+                            onClick={handleStartUpdateSession}
+                            disabled={isStartingSession}
+                            title="Start a chat that merges the update by hand and resolves the conflicts"
+                            className="flex flex-1 items-center justify-center gap-2 rounded-md bg-blue-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:bg-blue-400"
+                        >
+                            {isStartingSession && (
+                                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                            )}
+                            Update with Claude
+                        </button>
+                    )}
                     {!updateOutput && (
                         <>
                             <button

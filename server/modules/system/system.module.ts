@@ -6,12 +6,14 @@ import path from 'node:path';
 import spawn from 'cross-spawn';
 import type { Router } from 'express';
 
-import { appConfigDb } from '@/modules/database/index.js';
+import { appConfigDb, projectsDb } from '@/modules/database/index.js';
+import { startChatSession } from '@/modules/project-agents/index.js';
 import { IS_PLATFORM } from '@/shared/utils.js';
 
 import { createKeepAwakeService } from './keep-awake.service.js';
 import { createSystemRouter } from './system.routes.js';
 import { createSystemUpdateService } from './system.service.js';
+import { buildUpdatePrompt, pickUpdateProject } from './update-session.js';
 
 type SystemModuleOptions = {
   appRoot: string;
@@ -123,5 +125,25 @@ export function createSystemModule(options: SystemModuleOptions): Router {
     logError: (message, detail) => console.error(message, detail ?? ''),
   });
 
-  return createSystemRouter(systemUpdateService, keepAwakeService);
+  const router = createSystemRouter(systemUpdateService, keepAwakeService);
+
+  // Kvn: after a failed update, start a chat that merges upstream by hand.
+  router.post('/update-session', async (request, response, next) => {
+    try {
+      const body = (request.body ?? {}) as { currentVersion?: unknown; latestVersion?: unknown; log?: unknown };
+      const text = (value: unknown) => (typeof value === 'string' ? value.slice(0, 50_000) : undefined);
+      const projectPath = pickUpdateProject(options.appRoot, projectsDb.getProjectPaths().map((row) => row.project_path));
+      const latestVersion = text(body.latestVersion);
+      const sessionId = await startChatSession({
+        projectPath,
+        title: `Update CloudCLI${latestVersion ? ` to ${latestVersion}` : ''}`,
+        content: buildUpdatePrompt({ appRoot: options.appRoot, currentVersion: text(body.currentVersion), latestVersion, log: text(body.log) }),
+      });
+      response.json({ success: true, sessionId, projectPath });
+    } catch (error) {
+      next(error);
+    }
+  });
+
+  return router;
 }

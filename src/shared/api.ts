@@ -717,6 +717,9 @@ export const api = {
 
   system: {
     update: () => post('/api/system/update'),
+    // Kvn: after a failed update, starts a chat that merges upstream by hand.
+    startUpdateSession: (input: { currentVersion: string; latestVersion: string | null; log: string }) =>
+      post('/api/system/update-session', input),
     // Whether the computer running the server is kept awake while agents work.
     keepAwake: () => get('/api/system/keep-awake'),
     saveKeepAwake: (enabled: boolean) => put('/api/system/keep-awake', { enabled }),
