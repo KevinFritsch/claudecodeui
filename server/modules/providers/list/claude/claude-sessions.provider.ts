@@ -965,6 +965,9 @@ const INTERNAL_CONTENT_PREFIXES = [
   'Caveat:',
   '[Request interrupted',
   'Base directory for this skill:',
+  // Claude Code's own retry note after a safety refusal; like skill bodies, it
+  // reaches the live stream without `isMeta`.
+  'Your response above was stopped by a safety classifier',
 ] as const;
 
 /**
