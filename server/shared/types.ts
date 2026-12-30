@@ -2016,9 +2016,11 @@ export type ProjectAgent = {
 
 /**
  * A chat session an agent asks for in its report. `about` is the Slack message
- * or Jira task it is for ('' when none); `needsUser` says why it needs the user ('' when it can just start).
+ * or Jira task it is for, or several of them ('' when none); `needsUser` says why it needs the user ('' when it can just start).
+ * `continues` is the id of an open session about the same subject, which then gets `prompt` as a new message ('' for a new session).
+ * `subject` is the line that session is recognised by in later runs.
  */
-export type AgentSessionRequest = { title: string; prompt: string; about: string; needsUser: string };
+export type AgentSessionRequest = { title: string; prompt: string; about: string; needsUser: string; continues: string; subject: string };
 
 /**
  * One line in the notification bell. It opens `sessionId` when there is one,

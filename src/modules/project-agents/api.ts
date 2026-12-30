@@ -134,7 +134,7 @@ export const agentsApi = {
   /** One agent's runs, or every agent's when `id` is null. */
   runs: (projectPath: string, id: string | null) => request<{ runs: AgentRun[] }>(`/runs?${q(projectPath)}${id ? `&agentId=${id}` : ''}`),
   run: (projectPath: string, id: string, note: string) => request<{ run: AgentRun | null }>(`/${id}/run`, 'POST', { projectPath, note }),
-  runDetails: (runId: string) => request<{ run: AgentRun; log: RunLogEvent[]; sessions: Array<{ sessionId: string; name: string }> }>(`/runs/${runId}`),
+  runDetails: (runId: string) => request<{ run: AgentRun; log: RunLogEvent[]; sessions: Array<{ sessionId: string; name: string; continued: boolean }> }>(`/runs/${runId}`),
   stop: (runId: string) => request<{ stopped: boolean }>(`/runs/${runId}/stop`, 'POST', {}),
   acknowledge: (runId: string) => request<{ acknowledged: boolean }>(`/runs/${runId}/acknowledge`, 'POST', {}),
   openAsChat: (runId: string) => request<{ sessionId: string }>(`/runs/${runId}/open`, 'POST', {}),

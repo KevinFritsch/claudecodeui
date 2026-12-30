@@ -18,6 +18,9 @@ type AgentSessionRow = { session_id: string; run_id: string; project_path: strin
 
 export type AgentSession = { sessionId: string; runId: string; projectPath: string; agentId: string };
 
+/** A message an agent wants in one of its sessions, kept until that session can take it. */
+export type AgentSessionMessage = { id: number; runId: string; content: string; needsUser: string };
+
 let ensuredFor: unknown = null;
 
 // Kvn: created here rather than in the shared schema so upstream merges stay clean.
@@ -46,7 +49,20 @@ function db() {
         settled INTEGER NOT NULL DEFAULT 0,
         created_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS agent_session_messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        session_id TEXT NOT NULL,
+        run_id TEXT NOT NULL,
+        content TEXT NOT NULL,
+        needs_user TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        sent_at INTEGER
+      );
     `);
+    const columns = connection.prepare('PRAGMA table_info(agent_sessions)').all() as Array<{ name: string }>;
+    if (!columns.some((column) => column.name === 'subject')) {
+      connection.exec("ALTER TABLE agent_sessions ADD COLUMN subject TEXT NOT NULL DEFAULT ''");
+    }
     ensuredFor = connection;
   }
   return connection;
@@ -94,17 +110,64 @@ export const agentNotificationsDb = {
     db().prepare('UPDATE agent_notifications SET read_at = ? WHERE run_id = ? AND session_id IS NULL AND read_at IS NULL').run(at, runId);
   },
 
-  addSession(session: AgentSession, createdAt: number): void {
-    db().prepare('INSERT INTO agent_sessions (session_id, run_id, project_path, agent_id, created_at) VALUES (?, ?, ?, ?, ?)')
-      .run(session.sessionId, session.runId, session.projectPath, session.agentId, createdAt);
+  addSession(session: AgentSession, subject: string, createdAt: number): void {
+    db().prepare('INSERT INTO agent_sessions (session_id, run_id, project_path, agent_id, subject, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(session.sessionId, session.runId, session.projectPath, session.agentId, subject, createdAt);
   },
 
-  /** The session's first turn, the one the agent asked for, is over. */
+  setSubject(sessionId: string, subject: string): void {
+    db().prepare('UPDATE agent_sessions SET subject = ? WHERE session_id = ?').run(subject, sessionId);
+  },
+
+  /** What an agent can still add to: its sessions that were not archived or deleted, latest activity first. */
+  listOpenSessions(projectPath: string, agentId: string, since: number, limit: number): Array<{ sessionId: string; subject: string; lastActivity: number }> {
+    const rows = db().prepare(
+      `SELECT * FROM (
+         SELECT a.session_id, COALESCE(NULLIF(a.subject, ''), s.custom_name, 'Session') AS subject,
+                CAST((julianday(COALESCE(s.updated_at, s.created_at)) - 2440587.5) * 86400000 AS INTEGER) AS last_activity
+         FROM agent_sessions a JOIN sessions s ON s.session_id = a.session_id
+         WHERE a.project_path = ? AND a.agent_id = ? AND COALESCE(s.isArchived, 0) = 0
+       ) WHERE last_activity >= ? ORDER BY last_activity DESC LIMIT ?`,
+    ).all(projectPath, agentId, since, limit) as Array<{ session_id: string; subject: string; last_activity: number }>;
+    return rows.map((row) => ({ sessionId: row.session_id, subject: row.subject, lastActivity: row.last_activity }));
+  },
+
+  addMessage(sessionId: string, message: Omit<AgentSessionMessage, 'id'>, createdAt: number): void {
+    db().prepare('INSERT INTO agent_session_messages (session_id, run_id, content, needs_user, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(sessionId, message.runId, message.content, message.needsUser, createdAt);
+  },
+
+  /** Sessions with a message still to send, the longest waiting first. */
+  listSessionsToMessage(): AgentSession[] {
+    return (db().prepare(
+      `SELECT a.* FROM agent_sessions a JOIN agent_session_messages m ON m.session_id = a.session_id AND m.sent_at IS NULL
+       GROUP BY a.session_id ORDER BY MIN(m.id)`,
+    ).all() as AgentSessionRow[]).map(toSession);
+  },
+
+  /** Marked as sent before the turn starts, so a restart in the middle never sends them twice. */
+  takeMessages(sessionId: string, at: number): AgentSessionMessage[] {
+    const rows = db().prepare('UPDATE agent_session_messages SET sent_at = ? WHERE session_id = ? AND sent_at IS NULL RETURNING *')
+      .all(at, sessionId) as Array<{ id: number; run_id: string; content: string; needs_user: string }>;
+    return rows.sort((a, b) => a.id - b.id).map((row) => ({ id: row.id, runId: row.run_id, content: row.content, needsUser: row.needs_user }));
+  },
+
+  /** The session turned out to be busy: they wait again. */
+  returnMessages(messages: AgentSessionMessage[]): void {
+    for (const message of messages) db().prepare('UPDATE agent_session_messages SET sent_at = NULL WHERE id = ?').run(message.id);
+  },
+
+  /** An agent's turn is starting: it is followed until `settleSession`. */
+  followSession(sessionId: string): void {
+    db().prepare('UPDATE agent_sessions SET settled = 0 WHERE session_id = ?').run(sessionId);
+  },
+
+  /** The turn the agent asked for is over. */
   settleSession(sessionId: string): void {
     db().prepare('UPDATE agent_sessions SET settled = 1 WHERE session_id = ?').run(sessionId);
   },
 
-  /** Still in its first turn: from then on the user is in the conversation and needs no notification. */
+  /** In a turn an agent asked for. In any other turn the user is in the conversation and needs no notification. */
   getUnsettledSession(sessionId: string): AgentSession | null {
     const row = db().prepare('SELECT * FROM agent_sessions WHERE session_id = ? AND settled = 0').get(sessionId) as AgentSessionRow | undefined;
     return row ? toSession(row) : null;
@@ -119,11 +182,13 @@ export const agentNotificationsDb = {
     return (db().prepare('SELECT * FROM agent_sessions WHERE session_id IN (SELECT session_id FROM sessions)').all() as AgentSessionRow[]).map(toSession);
   },
 
-  listSessionsOfRun(runId: string): Array<{ sessionId: string; name: string }> {
+  /** `continued`: the session was already there and this run added a message to it. */
+  listSessionsOfRun(runId: string): Array<{ sessionId: string; name: string; continued: boolean }> {
     const rows = db().prepare(
-      `SELECT s.session_id, s.custom_name FROM agent_sessions a JOIN sessions s ON s.session_id = a.session_id
-       WHERE a.run_id = ? ORDER BY a.created_at, a.rowid`,
-    ).all(runId) as Array<{ session_id: string; custom_name: string | null }>;
-    return rows.map((row) => ({ sessionId: row.session_id, name: row.custom_name ?? 'Session' }));
+      `SELECT s.session_id, s.custom_name, a.run_id FROM agent_sessions a JOIN sessions s ON s.session_id = a.session_id
+       WHERE a.run_id = ? OR a.session_id IN (SELECT session_id FROM agent_session_messages WHERE run_id = ?)
+       ORDER BY a.created_at, a.rowid`,
+    ).all(runId, runId) as Array<{ session_id: string; custom_name: string | null; run_id: string }>;
+    return rows.map((row) => ({ sessionId: row.session_id, name: row.custom_name ?? 'Session', continued: row.run_id !== runId }));
   },
 };

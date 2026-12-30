@@ -182,8 +182,8 @@ test('reports: structured result, plain text, error and cut-off output', () => {
   const line = (value: object) => `${JSON.stringify({ type: 'result', ...value })}\n`;
   const structured = { status: 'needs_you', summary: 'Pick one', handoffs: [] };
   assert.deepEqual(readReport(`junk\n${line({ structured_output: structured })}`, 0), { ...structured, sessions: [] });
-  const sessions = [{ title: 'Fix\nit', prompt: 'p', about: 'C1:1.2', needs_user: ' ' }];
-  assert.deepEqual(readReport(line({ structured_output: { ...structured, sessions } }), 0).sessions, [{ title: 'Fix it', prompt: 'p', about: 'C1:1.2', needsUser: '' }]);
+  const sessions = [{ title: 'Fix\nit', prompt: 'p', about: 'C1:1.2', needs_user: ' ', continue: ' 3a3cea7c ', subject: 'Bay\nwants a push' }];
+  assert.deepEqual(readReport(line({ structured_output: { ...structured, sessions } }), 0).sessions, [{ title: 'Fix it', prompt: 'p', about: 'C1:1.2', needsUser: '', continues: '3a3cea7c', subject: 'Bay wants a push' }]);
   assert.equal(readReport(line({ result: 'hello' }), 0).summary, 'hello');
   assert.deepEqual(readReport(line({ is_error: true, result: 'Not logged in' }), 1), { status: 'failed', summary: 'Not logged in', handoffs: [] });
   assert.equal(readReport('{"type":"result","resu', 137).status, 'failed');
