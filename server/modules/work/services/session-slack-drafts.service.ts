@@ -19,14 +19,17 @@ export type SessionSlackDraft = {
   text: string;
   /** When the session saved it (ISO). */
   createdAt: string;
+  /** The draft in Slack; null when Slack held another draft we know nothing about. */
   draftId: string | null;
+  /** Slack kept an older draft there and refused this one, so only the session has this text. */
+  isNewer: boolean;
 };
 
 const TOOL_NAME = 'slack_send_message_draft';
 
 type ScanState = {
   offset: number;
-  pending: Map<string, Omit<SessionSlackDraft, 'draftId'>>;
+  pending: Map<string, Omit<SessionSlackDraft, 'draftId' | 'isNewer'>>;
   drafts: SessionSlackDraft[];
 };
 
@@ -73,10 +76,17 @@ export function scanDraftLines(text: string, state: ScanState): void {
         const draft = state.pending.get(block.tool_use_id)!;
         state.pending.delete(block.tool_use_id);
         const body = resultText(block.content);
-        // A refused draft ("a draft already exists", auth errors…) is not in Slack.
+        // Slack allows one draft per conversation and refuses a rewrite. The rewrite is
+        // still what the session wants to say: it is offered, and the old one goes when it is sent.
+        if (/attached_draft_exists|draft_already_exists/.test(body)) {
+          const old = state.drafts.filter((d) => d.channelId === draft.channelId && d.threadTs === draft.threadTs).at(-1);
+          state.drafts.push({ ...draft, draftId: old?.draftId ?? null, isNewer: true });
+          continue;
+        }
+        // Any other refusal (auth errors…) is no draft at all.
         if (block.is_error || !/draft_id/.test(body)) continue;
         const draftId = /"draft_id"\s*:\s*"([^"]+)"/.exec(body.replace(/\\"/g, '"'))?.[1] ?? null;
-        state.drafts.push({ ...draft, draftId });
+        state.drafts.push({ ...draft, draftId, isNewer: false });
       }
     }
   }
@@ -127,6 +137,24 @@ export function latestSessionDraft(sessionId: string, channelId: string, threadT
   const threads = new Set(threadTsList);
   const drafts = draftsIn(jsonl).filter((d) => d.channelId === channelId && (!d.threadTs || threads.has(d.threadTs)));
   return drafts.at(-1) ?? null;
+}
+
+/**
+ * The drafts the given sessions still have in Slack for an answered conversation:
+ * the newest of each thread, since Slack holds only one there. `threads` are the
+ * threads that were answered; '' is the conversation itself, outside any thread.
+ */
+export function draftsInSlack(sessionIds: string[], channelId: string, threads: Set<string>): string[] {
+  const newest = new Map<string, SessionSlackDraft>();
+  for (const sessionId of sessionIds) {
+    const jsonl = transcriptPath(sessionId);
+    for (const draft of jsonl ? draftsIn(jsonl) : []) {
+      const thread = draft.threadTs ?? '';
+      if (draft.channelId !== channelId || !threads.has(thread)) continue;
+      if (draft.createdAt >= (newest.get(thread)?.createdAt ?? '')) newest.set(thread, draft);
+    }
+  }
+  return [...newest.values()].flatMap((draft) => (draft.draftId ? [draft.draftId] : []));
 }
 
 export function emptyDraftScan(): ScanState {

@@ -330,7 +330,7 @@ export function ConversationRow({
                 <><Loader2 className="h-3 w-3 animate-spin" /> Sending…</>
               ) : (
                 <>
-                  <span className="truncate" title="Slack does not let apps delete drafts: once sent from here, remove the leftover draft in Slack.">Also saved in Slack's Drafts</span>
+                  {sessionDraft.inSlack && <span className="truncate" title="Once you reply or react here, it is removed from Slack's Drafts">Also saved in Slack's Drafts</span>}
                   <button
                     type="button"
                     onClick={() => {

@@ -15,11 +15,12 @@ import { linksService, type WorkItemType } from './services/links.service.js';
 import { autoLinkPullRequests } from './services/pr-autolink.service.js';
 import { assetsForLinks, type WorkAsset } from './services/session-assets.service.js';
 import { resolvedService } from './services/resolved.service.js';
-import { latestSessionDraft, type SessionSlackDraft } from './services/session-slack-drafts.service.js';
+import { draftsInSlack, latestSessionDraft, type SessionSlackDraft } from './services/session-slack-drafts.service.js';
 import { seenService } from './services/seen.service.js';
 import type { RemoteSnapshot } from './services/snapshot.service.js';
 import { draftSlackReply } from './services/ai-reply.service.js';
 import { deliverMessage, prepareMessage, type ComposeTarget } from './services/slack-compose.service.js';
+import { isDraftRemoved, removeSlackDrafts, resumeDraftRemovals } from './services/slack-draft-cleanup.service.js';
 import { cancelSend, dismissSend, getSend, listSends, scheduleSend } from './services/pending-sends.service.js';
 import { OPEN_REACTIONS, forgetAnswered, isReactionName, listCustomEmoji, markAnsweredLocally, markDone, postReply, readThread, unmarkDone, type SlackMention } from './services/slack.service.js';
 import { getSnapshot, markStale, patchSnapshot, warmAllProjects } from './services/snapshot.service.js';
@@ -44,6 +45,7 @@ function requireConfig(projectPath: string): WorkProjectConfig {
 const router = express.Router();
 
 warmAllProjects();
+resumeDraftRemovals();
 
 /** Which Work sources a project has; `enabled: false` hides the Work tab. */
 router.get('/config', (req: Request, res: Response) => {
@@ -252,9 +254,10 @@ router.get('/session-links', asyncHandler(async (req: Request, res: Response) =>
         slack: mention
           ? (() => {
             const messages = [mention, ...mentions.filter((m) => m.channelId === mention.channelId && m.id !== mention.id)];
-            let draft: SessionSlackDraft | null = null;
+            let draft: (SessionSlackDraft & { inSlack: boolean }) | null = null;
             try {
-              draft = latestSessionDraft(sessionId, mention.channelId, messages.flatMap((m) => [m.ts, m.threadTs]));
+              const latest = latestSessionDraft(sessionId, mention.channelId, messages.flatMap((m) => [m.ts, m.threadTs]));
+              draft = latest && { ...latest, inSlack: !latest.isNewer && Boolean(latest.draftId) && !isDraftRemoved(latest.draftId!) };
             } catch (error) {
               console.warn('[work] session draft scan failed', (error as Error).message);
             }
@@ -329,6 +332,31 @@ router.post('/resolve', asyncHandler(async (req: Request, res: Response) => {
   res.json(createApiSuccessResponse({ count: keys.length, resolved: body.resolved !== false }));
 }));
 
+/**
+ * Kvn: the drafts sessions saved in Slack for a conversation that is now being
+ * answered. Read before the answer goes out, while the messages are still in
+ * the open list. `sentTo` is the thread a reply went to ('' = the conversation).
+ */
+async function draftsToRemove(projectPath: string, ids: string[], sentTo?: string): Promise<string[]> {
+  try {
+    const channelId = ids[0].split(':')[0];
+    const { snapshot } = await getSnapshot(projectPath, requireConfig(projectPath));
+    const threads = new Set<string>(sentTo === undefined ? [] : [sentTo]);
+    for (const id of ids) {
+      const message = snapshot.slack?.items.find((m) => m.id === id) ?? linksService.meta<SlackMention>(projectPath, 'slack', id);
+      threads.add(id.split(':')[1]);
+      if (message?.threadTs) threads.add(message.threadTs);
+      // In a channel, a draft outside the threads may be about something else.
+      if (message?.channelKind === 'dm' || message?.channelKind === 'group') threads.add('');
+    }
+    const sessions = linksService.list(projectPath).filter((link) => link.itemType === 'slack' && link.itemKey.startsWith(`${channelId}:`)).map((link) => link.sessionId);
+    return draftsInSlack([...new Set(sessions)], channelId, threads);
+  } catch (error) {
+    console.warn('[work] could not look for drafts to remove', (error as Error).message);
+    return [];
+  }
+}
+
 /** ✅ a Slack message as the user (or undo it with done=false). */
 router.post('/slack/done', asyncHandler(async (req: Request, res: Response) => {
   const body = (req.body ?? {}) as Record<string, unknown>;
@@ -338,6 +366,7 @@ router.post('/slack/done', asyncHandler(async (req: Request, res: Response) => {
   // Kvn: the other messages of the same grouped conversation, closed along with it.
   const alsoIds = readIdList(body.alsoIds);
   const secrets = readSecrets();
+  const drafts = body.done === false || OPEN_REACTIONS.has(emoji) ? [] : await draftsToRemove(projectPath, [id, ...alsoIds]);
   await slackAction(() => (body.done === false ? unmarkDone(secrets, id, emoji) : markDone(secrets, id, emoji)));
   if (body.done === false) {
     forgetAnswered(alsoIds);
@@ -351,6 +380,7 @@ router.post('/slack/done', asyncHandler(async (req: Request, res: Response) => {
         ? snap.slack.items.map((m) => (m.id === id ? { ...m, myReactions: [...new Set([...m.myReactions, emoji])] } : m))
         : snap.slack.items.filter((m) => !closing.has(m.id));
     });
+    removeSlackDrafts(projectPath, drafts);
   }
   res.json(createApiSuccessResponse({ id, done: body.done !== false, emoji }));
 }));
@@ -439,7 +469,9 @@ router.post('/slack/reply', asyncHandler(async (req: Request, res: Response) => 
   if (!text) throw new AppError('text is required.', { code: 'INVALID_REQUEST', statusCode: 400 });
   const alsoIds = readIdList(body.alsoIds);
   const run = async () => {
+    const drafts = await draftsToRemove(projectPath, [id, ...alsoIds], threadTs);
     const result = await postReply(readSecrets(), id, threadTs, text.slice(0, 4000));
+    removeSlackDrafts(projectPath, drafts);
     markAnsweredLocally(alsoIds);
     const closing = new Set([id, ...alsoIds]);
     patchSnapshot(projectPath, (snap) => {

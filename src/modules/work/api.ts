@@ -126,7 +126,15 @@ export type SessionLinkView = {
 };
 
 /** Kvn: a Slack draft the chat session saved (read from its transcript). */
-export type SessionDraft = { channelId: string; threadTs: string | null; text: string; createdAt: string; draftId: string | null };
+export type SessionDraft = {
+  channelId: string;
+  threadTs: string | null;
+  text: string;
+  createdAt: string;
+  draftId: string | null;
+  /** This very text is waiting in Slack's Drafts too. */
+  inSlack: boolean;
+};
 
 export type SourceResult<T> = { items: T; error: string | null; fetchedAt: string };
 

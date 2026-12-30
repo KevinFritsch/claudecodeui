@@ -17,7 +17,7 @@ test('scanDraftLines keeps drafts Slack accepted, with their thread and id', () 
     use('a', { channel_id: 'C1', thread_ts: '1797047405.905979', message: 'first' }),
     result('a', '{"draft_id":"Dr1","result":"Draft created"}'),
     use('b', { channel_id: 'D2', message: 'dm draft' }),
-    result('b', 'A draft already exists for this channel', true),
+    result('b', 'execution_failed: not_in_channel', true),
     use('c', { channel_id: 'D2', message: 'second try' }),
   ].join('\n'), state);
   // c's result arrives in a later chunk.
@@ -27,4 +27,15 @@ test('scanDraftLines keeps drafts Slack accepted, with their thread and id', () 
     ['C1', '1797047405.905979', 'first', 'Dr1'],
     ['D2', null, 'second try', 'Dr3'],
   ]);
+});
+
+test('a rewrite Slack refused is still the newest draft, tied to the one Slack kept', () => {
+  const state = emptyDraftScan();
+  scanDraftLines([
+    use('a', { channel_id: 'C1', thread_ts: '1797047405.905979', message: 'long version' }),
+    result('a', '{"draft_id":"Dr1"}'),
+    use('b', { channel_id: 'C1', thread_ts: '1797047405.905979', message: 'short' }),
+    result('b', 'execution_failed: attached_draft_exists: Nothing was saved', true),
+  ].join('\n'), state);
+  assert.deepEqual([state.drafts.at(-1)?.text, state.drafts.at(-1)?.draftId, state.drafts.at(-1)?.isNewer], ['short', 'Dr1', true]);
 });
