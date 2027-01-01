@@ -106,7 +106,8 @@
           "src/shared/latexDelimiters.ts",
           "src/shared/spokenSessionNames.ts",
           "src/shared/serverClock.ts",
-          "src/shared/pushRegistration.ts"
+          "src/shared/pushRegistration.ts",
+          "src/shared/kvnUploadFetch.ts"
         ],
         "mode": "file"
       },

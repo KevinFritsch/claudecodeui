@@ -26,6 +26,7 @@ const renderSplitLayout = (initial: HookProps) => {
     selectedSession: props.selectedSession,
     newSessionTrigger: props.newSessionTrigger,
     onNavigateToSession: (sessionId) => navigations.push(sessionId),
+    onOpenEmptyProject: () => undefined,
     isMobile: false,
   }), { initialProps: initial });
   return { ...hook, navigations };

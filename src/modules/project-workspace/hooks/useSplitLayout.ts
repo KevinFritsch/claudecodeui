@@ -69,6 +69,8 @@ type UseSplitLayoutArgs = {
   selectedSession: ProjectSession | null;
   newSessionTrigger: number;
   onNavigateToSession: (targetSessionId: string, options?: SessionNavigationOptions) => void;
+  /** Shows a project's new-chat screen; for a project tab that has no session open. */
+  onOpenEmptyProject: (projectId: string) => void;
   isMobile: boolean;
 };
 
@@ -389,6 +391,7 @@ export function useSplitLayout({
   selectedSession,
   newSessionTrigger,
   onNavigateToSession,
+  onOpenEmptyProject,
   isMobile,
 }: UseSplitLayoutArgs) {
   // Project tabs, each with its own panes and focus; persisted across reloads.
@@ -616,7 +619,12 @@ export function useSplitLayout({
     if (!tab) return;
     const focused = tab.layout.panes.find((pane) => pane.paneId === tab.layout.focusedPaneId);
     const target = focused?.session ? focused : tab.layout.panes.find((pane) => pane.session) ?? null;
-    if (!target?.session) return;
+    if (!target?.session) {
+      // No session open in it (a New Session left unused): show its new chat.
+      // The router's project change then makes it the active tab.
+      if (projectId) onOpenEmptyProject(projectId);
+      return;
+    }
     const sessionId = target.session.id;
     setTabsState((previous) => ({
       ...previous,
@@ -629,7 +637,7 @@ export function useSplitLayout({
       )),
     }));
     onNavigateToSession(sessionId);
-  }, [onNavigateToSession]);
+  }, [onNavigateToSession, onOpenEmptyProject]);
 
   /** Closes a project tab; closing the active one moves to a neighbour. */
   const closeTab = useCallback((projectId: string | null) => {
@@ -656,7 +664,8 @@ export function useSplitLayout({
       pendingProjectId: sessionId ? next.projectId : null,
     });
     if (sessionId) onNavigateToSession(sessionId);
-  }, [onNavigateToSession]);
+    else if (next.projectId) onOpenEmptyProject(next.projectId);
+  }, [onNavigateToSession, onOpenEmptyProject]);
 
   /** Makes a pane the focused one and points the router at its session. */
   const focusPane = useCallback((paneId: string) => {

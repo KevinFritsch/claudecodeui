@@ -94,7 +94,7 @@ function WorkspaceMain({
   const { handleNewSession } = useProjectCommandState();
   const busySessionIds = useBusySessionIdSet();
   const backgroundSessionIds = useBackgroundSessionIdSet();
-  const attentionSessionIds = useProjectSidebarState().sidebarSharedProps.attentionSessionIds;
+  const { attentionSessionIds, projects } = useProjectSidebarState().sidebarSharedProps;
   const { config: workConfig, isLoaded: isWorkConfigLoaded } = useWorkConfig(selectedProject?.fullPath || selectedProject?.path);
   const shouldShowWorkTab = Boolean(workConfig);
   const workBadge = useWorkBadge(selectedProject?.fullPath || selectedProject?.path, shouldShowWorkTab, activeTab === 'work');
@@ -164,11 +164,17 @@ function WorkspaceMain({
     setRevealDirectory({ path: directoryPath });
   }, [setActiveTab]);
 
+  const openEmptyProject = useCallback((projectId: string) => {
+    const project = projects.find((candidate) => candidate.projectId === projectId);
+    if (project) handleNewSession(project);
+  }, [handleNewSession, projects]);
+
   const splitLayout = useSplitLayout({
     selectedProject,
     selectedSession,
     newSessionTrigger,
     onNavigateToSession,
+    onOpenEmptyProject: openEmptyProject,
     isMobile,
   });
 

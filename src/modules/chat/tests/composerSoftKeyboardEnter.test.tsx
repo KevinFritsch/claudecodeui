@@ -175,3 +175,18 @@ test('Shift+Enter stays a newline in every environment', async () => {
 
   assert.equal(sendMessage.mock.calls.length, 0);
 });
+
+test('a phone that reports a fine pointer still gets its newline', async () => {
+  vi.stubGlobal('navigator', Object.assign(Object.create(window.navigator), {}));
+  Object.defineProperty(navigator, 'userAgent', {
+    value: 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36',
+  });
+  const sendMessage = vi.fn();
+  const view = renderComposer(sendMessage);
+  const enter = enterEvent();
+
+  await typeAndPress(view, enter);
+
+  assert.equal(sendMessage.mock.calls.length, 0);
+  assert.equal(enter.wasPrevented(), false);
+});

@@ -22,6 +22,7 @@ import {
 import { readUserPreference } from '@/shared/userSettings';
 import type { AttachmentRejection, BackgroundSendChoice, BackgroundSendPrompt, CommandModalPayload, CostCommandData, HelpCommandData, MarkSessionProcessing, ModelCommandData, PendingSteer, QueuedDraft, SessionActivityMap, StatusCommandData, SteerOutcome,QueuedSendOptions,ChatAttachment,ChatMessage,PendingPermissionRequest,PermissionMode,SessionEstablishedContext,Project,ProjectSession,LLMProvider,SlashCommand } from '@/shared/types';
 import { grantClaudeToolPermission } from '@/modules/chat/utils/chatPermissions';
+import { isPhoneOrTablet } from '@/modules/chat/utils/kvnSoftKeyboard';
 import { uploadAttachmentFiles } from '@/modules/chat/utils/uploadAttachmentFiles';
 import {
   appendQueuedMessage,
@@ -222,14 +223,15 @@ const getNotificationSessionSummary = (
  * A phone or tablet types through an on-screen keyboard: its return key is
  * labelled "new line", and Shift+Enter — the desktop combination for a newline
  * in Enter-to-send mode — cannot be typed on it at all. `(pointer: coarse)`
- * marks exactly those primary inputs; a touch laptop keeps its fine primary
- * pointer and with it the desktop Enter behaviour.
+ * marks those primary inputs; a touch laptop keeps its fine primary pointer and
+ * with it the desktop Enter behaviour. Kvn: phones that report a fine pointer
+ * are recognised as well.
  */
 function isSoftKeyboardEnvironment(): boolean {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
     return false;
   }
-  return window.matchMedia('(pointer: coarse)').matches;
+  return window.matchMedia('(pointer: coarse)').matches || isPhoneOrTablet();
 }
 
 /** The composer's input state machine — text, drafts, sending, queueing and the keyboard handling around them; used by ChatInterface. */

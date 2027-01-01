@@ -26,14 +26,16 @@ type Props = { project: Project | null; session: ProjectSession | null; trigger:
 
 const renderWorkspace = (initial: Props) => {
   const navigations: string[] = [];
+  const emptyProjects: string[] = [];
   const hook = renderHook((props: Props) => useSplitLayout({
     selectedProject: props.project,
     selectedSession: props.session,
     newSessionTrigger: props.trigger,
     onNavigateToSession: (id) => navigations.push(id),
+    onOpenEmptyProject: (id) => emptyProjects.push(id),
     isMobile: false,
   }), { initialProps: initial });
-  return { ...hook, navigations };
+  return { ...hook, navigations, emptyProjects };
 };
 
 const ids = (panes: Array<{ session: ProjectSession | null }>) => panes.map((pane) => pane.session?.id ?? null);
@@ -193,4 +195,32 @@ test('a saved session that no longer exists is cleared instead of opened', async
   await vi.waitFor(() => assert.deepEqual(ids(reopened.result.current.panes), ['g1', null]));
   assert.deepEqual(reopened.navigations, []);
   sessionDetails.mockRestore();
+});
+
+test('clicking a tab whose new chat was never used shows that new chat', () => {
+  const { result, rerender, navigations, emptyProjects } = renderWorkspace({ project: KVN, session: K1, trigger: 0 });
+  rerender({ project: GOLFN, session: G1, trigger: 0 });
+  rerender({ project: GOLFN, session: null, trigger: 1 });
+  act(() => result.current.selectTab('kvn'));
+  rerender({ project: KVN, session: K1, trigger: 1 });
+  assert.equal(tabOf(result), 'Kvn');
+
+  act(() => result.current.selectTab('golfn'));
+  assert.deepEqual(emptyProjects, ['golfn']);
+  assert.equal(navigations.at(-1), 'k1', 'there is no session to open');
+
+  rerender({ project: GOLFN, session: null, trigger: 2 });
+  assert.equal(tabOf(result), 'GolfN');
+  assert.deepEqual(ids(result.current.panes), [null]);
+  assert.equal(result.current.tabs.length, 2);
+});
+
+test('closing the active tab shows the new chat of a neighbour with no session', () => {
+  const { result, rerender, emptyProjects } = renderWorkspace({ project: KVN, session: K1, trigger: 0 });
+  rerender({ project: GOLFN, session: null, trigger: 1 });
+  act(() => result.current.selectTab('kvn'));
+  rerender({ project: KVN, session: K1, trigger: 1 });
+
+  act(() => result.current.closeTab('kvn'));
+  assert.deepEqual(emptyProjects, ['golfn']);
 });
