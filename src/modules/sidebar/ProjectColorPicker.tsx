@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { createPortal } from 'react-dom';
 import { Check, RotateCcw } from 'lucide-react';
 
-import { cn, colorFromText, isHexColor, withAlpha } from '@/shared/utils';
+import { colorFromText, isHexColor } from '@/shared/utils';
 
 /** Hand-picked colours that sit well on the dark and light sidebar. */
 const COLOR_SWATCHES = [
@@ -18,14 +18,13 @@ type ProjectColorPickerProps = {
   color: string;
   isCustom: boolean;
   onChange: (color: string | null) => void;
-  size?: 'sm' | 'md';
 };
 
 /**
  * Used by the sidebar's project rows: the project's colour tile (its initial
- * on a tint of the colour), which opens a swatch popover to change it.
+ * on the colour), which opens a swatch popover to change it.
  */
-export function ProjectColorPicker({ projectName, color, isCustom, onChange, size = 'sm' }: ProjectColorPickerProps) {
+export function ProjectColorPicker({ projectName, color, isCustom, onChange }: ProjectColorPickerProps) {
   // Whether the colour popover is showing.
   const [isOpen, setIsOpen] = useState(false);
   // Where the popover is drawn; measured from the tile because the sidebar scrolls and clips.
@@ -74,8 +73,6 @@ export function ProjectColorPicker({ projectName, color, isCustom, onChange, siz
     setIsOpen(false);
   };
 
-  const tileSize = size === 'md' ? 'h-8 w-8 text-sm' : 'h-7 w-7 text-xs';
-
   return (
     <>
       <button
@@ -89,15 +86,8 @@ export function ProjectColorPicker({ projectName, color, isCustom, onChange, siz
           event.stopPropagation();
           setIsOpen((current) => !current);
         }}
-        className={cn(
-          'flex flex-shrink-0 items-center justify-center rounded-lg font-semibold transition-transform duration-150 hover:scale-105 active:scale-95',
-          tileSize,
-        )}
-        style={{
-          backgroundColor: withAlpha(color, 0.16),
-          color,
-          boxShadow: `inset 0 0 0 1px ${withAlpha(color, 0.35)}`,
-        }}
+        className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md text-[11px] font-bold leading-none text-black/75 transition-opacity hover:opacity-80"
+        style={{ backgroundColor: color }}
       >
         {initial}
       </button>
@@ -125,7 +115,7 @@ export function ProjectColorPicker({ projectName, color, isCustom, onChange, siz
                   type="button"
                   aria-label={`Use ${swatch}`}
                   onClick={() => choose(swatch)}
-                  className="relative flex h-7 w-7 items-center justify-center rounded-full transition-transform duration-150 hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  className="relative flex h-7 w-7 items-center justify-center rounded-full transition-transform duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   style={{
                     backgroundColor: swatch,
                     boxShadow: isSelected ? `0 0 0 2px hsl(var(--popover)), 0 0 0 4px ${swatch}` : undefined,

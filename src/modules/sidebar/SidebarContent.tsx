@@ -5,8 +5,9 @@ import type { TFunction } from 'i18next';
 import { LLMProviderLogo, ScrollArea } from '@/shared/ui';
 import type { ArchivedProjectListItem, ArchivedSessionListItem, ConversationSearchResults, Project, RecentConversationListItem, ReleaseInfo, SearchProgress, SidebarProjectListProps, SidebarSearchMode } from '@/shared/types';
 import { formatCompactAge, getAllSessions } from '@/modules/sidebar/utils/sidebarProjectFormatting';
-import SidebarFooter from '@/modules/sidebar/SidebarFooter';
-import SidebarHeader from '@/modules/sidebar/SidebarHeader';
+// Kvn: our own header and footer; upstream's SidebarHeader and SidebarFooter are kept but unused.
+import SidebarFooter from '@/modules/sidebar/KvnSidebarFooter';
+import SidebarHeader from '@/modules/sidebar/KvnSidebarHeader';
 import SidebarProjectList from '@/modules/sidebar/SidebarProjectList';
 import SidebarNewConversation from '@/modules/sidebar/SidebarNewConversation';
 import SidebarRecentConversations from '@/modules/sidebar/SidebarRecentConversations';
@@ -233,17 +234,13 @@ export default function SidebarContent({
 
   return (
     <div
-      className="flex h-full flex-col bg-background/80 backdrop-blur-sm md:w-full md:select-none"
+      className="flex h-full flex-col bg-background md:w-full md:select-none"
       style={{}}
     >
       <SidebarHeader
         isPWA={isPWA}
         isMobile={isMobile}
-        isLoading={isLoading}
-        projectsCount={projects.length}
         runningSessionsCount={runningSessionsCount}
-        archivedSessionsCount={archivedSessionsCount}
-        isArchivedSessionsLoading={isArchivedSessionsLoading}
         searchFilter={searchFilter}
         onSearchFilterChange={onSearchFilterChange}
         onClearSearchFilter={onClearSearchFilter}
@@ -253,10 +250,13 @@ export default function SidebarContent({
         isRefreshing={isRefreshing}
         onCreateProject={onCreateProject}
         onCollapseSidebar={onCollapseSidebar}
+        onNewSession={projectListProps.selectedProject
+          ? () => projectListProps.onNewSession(projectListProps.selectedProject as Project)
+          : undefined}
         t={t}
       />
 
-      <ScrollArea className="flex-1 overflow-y-auto overscroll-contain md:px-1.5 md:py-2">
+      <ScrollArea className="flex-1 overflow-y-auto overscroll-contain px-3 pb-2">
         {searchMode === 'conversations' && !searchFilter.trim() && (
           <SidebarNewConversation
             projects={sortedProjects}

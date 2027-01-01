@@ -1,3 +1,5 @@
+import colors from "tailwindcss/colors";
+
 /** @type {import('tailwindcss').Config} */
 export default {
   darkMode: ["class"],
@@ -22,19 +24,25 @@ export default {
         chat: ['var(--chat-font-family, Merriweather)', 'Georgia', 'Cambria', '"Times New Roman"', 'serif'],
       },
       colors: {
-        // Kvn: the stock Tailwind blue read as dated; every blue-* is a soft iris instead.
+        // Kvn: no navy. Greys are neutral, and blue is the one signal colour.
+        gray: colors.zinc,
+        slate: colors.zinc,
         blue: {
-          50: "#f3f3ff",
-          100: "#e8e8ff",
-          200: "#d4d3fe",
-          300: "#b5b3fc",
-          400: "#9693f8",
-          500: "#7c77f1",
-          600: "#6660e4",
-          700: "#5650c9",
-          800: "#4743a3",
-          900: "#3a3880",
-          950: "#24234d",
+          50: "#eef7fe",
+          100: "#d9edfd",
+          200: "#b6dcfb",
+          300: "#8ac8f8",
+          400: "#63b3f4",
+          500: "#4ba4f0",
+          600: "#1d74c4",
+          700: "#1a629f",
+          800: "#1a5384",
+          900: "#1b466d",
+          950: "#142c45",
+        },
+        signal: {
+          DEFAULT: "hsl(var(--kvn-signal))",
+          foreground: "hsl(var(--kvn-signal-foreground))",
         },
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",

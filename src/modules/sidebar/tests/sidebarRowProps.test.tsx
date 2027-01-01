@@ -17,14 +17,14 @@ import type { ActiveSidebarRename, Project, SidebarProjectListProps, SidebarSess
 const recordedProjectRowProps: Record<string, unknown>[] = [];
 const recordedSessionRowProps: Record<string, unknown>[] = [];
 
-vi.mock('@/modules/sidebar/SidebarProjectItem', () => ({
+vi.mock('@/modules/sidebar/KvnProjectItem', () => ({
   default: (props: Record<string, unknown>) => {
     recordedProjectRowProps.push(props);
     return null;
   },
 }));
 
-vi.mock('@/modules/sidebar/SidebarSessionItem', () => ({
+vi.mock('@/modules/sidebar/KvnSessionRow', () => ({
   default: (props: Record<string, unknown>) => {
     recordedSessionRowProps.push(props);
     return null;
@@ -32,7 +32,7 @@ vi.mock('@/modules/sidebar/SidebarSessionItem', () => ({
 }));
 
 const { default: SidebarProjectList } = await import('@/modules/sidebar/SidebarProjectList');
-const { default: SidebarProjectSessions } = await import('@/modules/sidebar/SidebarProjectSessions');
+const { default: SidebarProjectSessions } = await import('@/modules/sidebar/KvnProjectSessions');
 const { getAllSessions } = await import('@/modules/sidebar/utils/sidebarProjectFormatting');
 
 const makeProject = (projectId: string, sessionIds: string[]): Project => ({
@@ -252,7 +252,6 @@ const sessionsProps = (
   onDeleteSession: noop,
   onLoadMoreSessions: noop,
   onNewSession: noop,
-  projectColor: "#60a5fa",
   selectedSessionIds,
   onSetSessionSelection: noop,
   onToggleSessionSelected: noop,

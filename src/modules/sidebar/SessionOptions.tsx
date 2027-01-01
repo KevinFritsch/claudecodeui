@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Archive, Check, Columns2, Edit2, GitBranch, MoreHorizontal, Pencil, Trash2, X } from 'lucide-react';
+import { Archive, Check, Columns2, Edit2, GitBranch, MoreHorizontal, Trash2, X } from 'lucide-react';
 import type { TFunction } from 'i18next';
 
 import { ActionMenu } from '@/shared/ui';
@@ -109,7 +109,7 @@ export default function SessionOptions({
   };
 
   return (
-    <div ref={containerRef} className={cn('flex items-center gap-1', className)}>
+    <div ref={containerRef} className={cn('flex items-center', showRename && 'gap-1', className)}>
       {showRename ? (
         <>
           <input
@@ -125,34 +125,34 @@ export default function SessionOptions({
               }
             }}
             onClick={(event) => event.stopPropagation()}
-            className="w-32 min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-1 text-xs focus:outline-none focus:ring-1 focus:ring-primary"
+            className="w-32 min-w-0 flex-1 rounded-lg border border-input bg-background px-2 py-1.5 text-[13px] focus:border-ring focus:outline-none"
             autoFocus
           />
           <button
-            className="flex h-6 w-6 items-center justify-center rounded bg-green-50 hover:bg-green-100 dark:bg-green-900/20 dark:hover:bg-green-900/40"
+            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
             onClick={(event) => {
               event.stopPropagation();
               saveRename();
             }}
             title={t('tooltips.save')}
           >
-            <Check className="h-3 w-3 text-green-600 dark:text-green-400" />
+            <Check className="h-3.5 w-3.5" />
           </button>
           <button
-            className="flex h-6 w-6 items-center justify-center rounded bg-gray-50 hover:bg-gray-100 dark:bg-gray-900/20 dark:hover:bg-gray-900/40"
+            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-accent hover:text-foreground"
             onClick={(event) => {
               event.stopPropagation();
               onCancelEditingSession();
             }}
             title={t('tooltips.cancel')}
           >
-            <X className="h-3 w-3 text-gray-600 dark:text-gray-400" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </>
       ) : (
         <>
         {pins && (
-          <span className={cn('flex', !pins.pinnedIds.has(sessionId) && 'touch:opacity-100 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100')}>
+          <span className={"touch:opacity-100 flex opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100"}>
             <SessionPinButton sessionId={sessionId} sessionName={sessionName} t={t} />
           </span>
         )}
@@ -171,22 +171,6 @@ export default function SessionOptions({
             <Columns2 className="h-3.5 w-3.5" />
           </button>
         )}
-        {/* Quick rename; same hover rule as the archive bin. */}
-        {projectId !== null && (
-          <button
-            type="button"
-            aria-label={`Rename ${sessionName}`}
-            title="Rename session (or double-click the name)"
-            onClick={(event) => {
-              event.preventDefault();
-              event.stopPropagation();
-              onStartEditingSession(projectId, sessionId, sessionName);
-            }}
-            className="touch:opacity-100 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all duration-150 hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
-          >
-            <Pencil className="h-3.5 w-3.5" />
-          </button>
-        )}
         {/* One-click archive; shown on hover (always on touch) so idle rows stay calm. */}
         {canDelete && !isProcessing && (
           <button
@@ -198,9 +182,9 @@ export default function SessionOptions({
               event.stopPropagation();
               onArchiveSession(sessionId);
             }}
-            className="touch:opacity-100 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all duration-150 hover:bg-red-500/10 hover:text-red-500 focus-visible:opacity-100 group-hover:opacity-100"
+            className="touch:opacity-100 flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all duration-150 hover:bg-accent hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Archive className="h-3.5 w-3.5" />
           </button>
         )}
         <ActionMenu
@@ -212,7 +196,7 @@ export default function SessionOptions({
           variant="ghost"
           size="icon"
           onOpenChange={setOptionsOpen}
-          triggerClassName="h-7 w-7 text-muted-foreground opacity-70 hover:bg-muted hover:opacity-100"
+          triggerClassName="touch:opacity-100 h-7 w-7 rounded-md text-muted-foreground opacity-0 hover:bg-accent hover:text-foreground focus-visible:opacity-100 aria-expanded:opacity-100 group-hover:opacity-100 [&_svg]:size-3.5"
           menuClassName="w-[260px] rounded-xl p-1.5 shadow-xl"
           header={(
             <div className="mb-1 border-b border-border px-3 py-2">

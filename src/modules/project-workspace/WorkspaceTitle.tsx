@@ -123,7 +123,7 @@ export default function WorkspaceTitle({
               <h2
                 title={t('mainContent.renameSessionHint', { title: sessionTitle })}
                 onDoubleClick={startRenaming}
-                className={cn('cursor-text truncate font-semibold leading-tight text-foreground', compact ? 'text-xs' : 'text-sm')}
+                className={cn('cursor-text truncate font-semibold leading-tight text-foreground', 'text-sm')}
               >
                 {sessionTitle}
               </h2>
@@ -132,7 +132,7 @@ export default function WorkspaceTitle({
           </div>
         ) : showChatNewSession ? (
           <div className="min-w-0">
-            <h2 className={cn('truncate font-semibold leading-tight text-foreground', compact ? 'text-xs' : 'text-base')}>{t('mainContent.newSession')}</h2>
+            <h2 className={cn('truncate font-semibold leading-tight text-foreground', compact ? 'text-sm' : 'text-base')}>{t('mainContent.newSession')}</h2>
             {!compact && <div className="truncate text-xs leading-tight text-muted-foreground">{selectedProject.displayName}</div>}
           </div>
         ) : (

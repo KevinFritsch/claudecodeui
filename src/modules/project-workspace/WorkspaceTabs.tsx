@@ -3,9 +3,9 @@ import { Fragment } from 'react';
 import type { Dispatch, KeyboardEvent, SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
-import { Tooltip, PillBar, Pill } from '@/shared/ui';
+import { PillBar, Pill } from '@/shared/ui';
 import type { AppTab, SplitPaneTab } from '@/shared/types';
-import { getLocalizedPluginText } from '@/shared/utils';
+import { cn, getLocalizedPluginText } from '@/shared/utils';
 import { usePlugins, PluginIcon } from '@/modules/plugins';
 
 type WorkspaceTabsProps = {
@@ -140,7 +140,7 @@ export default function WorkspaceTabs({
     <PillBar
       role="tablist"
       aria-label={t('tabs.views', { defaultValue: 'Workspace views' })}
-      className="min-w-max border border-border/40 bg-muted/50 shadow-inner shadow-black/[0.025] dark:shadow-black/10"
+      className="min-w-max gap-1 bg-transparent p-0"
     >
       {tabs.map((tab, index) => {
         const isActive = tab === sessionsTabDef ? SESSION_VIEW_TABS.has(activeTab) : tab.id === activeTab;
@@ -152,24 +152,24 @@ export default function WorkspaceTabs({
             {index === builtInTabs.length && pluginTabs.length > 0 && (
               <span aria-hidden="true" className="mx-1 h-4 w-px shrink-0 bg-border" />
             )}
-            <Tooltip content={displayLabel} position="bottom">
               <Pill
                 role="tab"
                 aria-label={displayLabel}
+                title={displayLabel}
                 aria-selected={isActive}
                 tabIndex={isActive ? 0 : -1}
                 isActive={isActive}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={handleTabKeyDown}
-                className="h-8 max-w-44 px-2.5 py-[5px]"
+                className={cn('h-9 max-w-44 rounded-[10px] px-3 py-0 text-[13.5px]', isActive ? 'bg-accent shadow-none ring-0' : 'hover:bg-accent/60')}
               >
                 {tab.kind === 'builtin' ? (
-                  <tab.icon className="h-3.5 w-3.5 shrink-0" strokeWidth={isActive ? 2.2 : 1.8} />
+                  <tab.icon className="h-4 w-4 shrink-0" strokeWidth={isActive ? 2.2 : 1.8} />
                 ) : (
                   <PluginIcon
                     pluginName={tab.pluginName}
                     iconFile={tab.iconFile}
-                    className="flex h-3.5 w-3.5 shrink-0 items-center justify-center [&>svg]:h-full [&>svg]:w-full"
+                    className="flex h-4 w-4 shrink-0 items-center justify-center [&>svg]:h-full [&>svg]:w-full"
                   />
                 )}
                 <span className={`${isActive ? 'inline max-w-28' : 'hidden'} truncate sm:max-w-36 lg:inline`}>
@@ -178,13 +178,12 @@ export default function WorkspaceTabs({
                 {badge > 0 && !isActive && (
                   <span
                     aria-label={`${badge} new`}
-                    className="-ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold leading-none text-white"
+                    className="kvn-count"
                   >
                     {badge > 99 ? '99+' : badge}
                   </span>
                 )}
               </Pill>
-            </Tooltip>
           </Fragment>
         );
       })}

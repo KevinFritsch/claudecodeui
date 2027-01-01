@@ -43,10 +43,10 @@ const DARK_TERMINAL_COLORS: TerminalColorOptions = {
   minimumContrastRatio: 1,
   // Keep the runtime theme keys used by the previous JSX implementation.
   theme: {
-    background: '#1e1e1e',
+    background: '#141416',
     foreground: '#d4d4d4',
     cursor: '#ffffff',
-    cursorAccent: '#1e1e1e',
+    cursorAccent: '#141416',
     selectionBackground: '#264f78',
     selectionForeground: '#ffffff',
     black: '#000000',

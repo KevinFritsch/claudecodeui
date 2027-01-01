@@ -28,14 +28,14 @@ export function AgentsShortcut({ project, projectPath, size = 'sm' }: { project:
       className={cn(
         'relative flex flex-shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-primary',
         isLarge ? 'h-8 w-8 rounded-lg active:scale-90 active:bg-accent' : 'h-6 w-6',
-        isRunning && 'text-sky-500',
+        isRunning && 'text-foreground',
       )}
     >
       <Bot className={isLarge ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
       {info.attention > 0 ? (
-        <span className="absolute -right-1 -top-1 min-w-[14px] rounded-full bg-red-500 px-1 text-center text-[9px] font-semibold leading-[14px] text-white">{info.attention > 9 ? '9+' : info.attention}</span>
+        <span className="absolute -right-1 -top-1 min-w-[14px] rounded-full bg-signal px-1 text-center text-[9px] font-semibold leading-[14px] text-signal-foreground">{info.attention > 9 ? '9+' : info.attention}</span>
       ) : isRunning && (
-        <span className="absolute right-0 top-0 h-1.5 w-1.5 animate-pulse rounded-full bg-sky-500" />
+        <span className="absolute right-0 top-0 h-1.5 w-1.5 animate-pulse rounded-full bg-signal" />
       )}
     </button>
   );

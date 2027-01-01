@@ -6,8 +6,8 @@ import { test, vi } from 'vitest';
 
 import SidebarContent from '@/modules/sidebar/SidebarContent';
 
-vi.mock('@/modules/sidebar/SidebarHeader', () => ({ default: () => null }));
-vi.mock('@/modules/sidebar/SidebarFooter', () => ({ default: () => null }));
+vi.mock('@/modules/sidebar/KvnSidebarHeader', () => ({ default: () => null }));
+vi.mock('@/modules/sidebar/KvnSidebarFooter', () => ({ default: () => null }));
 
 type SidebarProps = ComponentProps<typeof SidebarContent>;
 

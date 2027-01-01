@@ -5,7 +5,7 @@ import type { ComponentProps } from 'react';
 import type { TFunction } from 'i18next';
 import { test, vi } from 'vitest';
 
-import SidebarSessionItem from '@/modules/sidebar/SidebarSessionItem';
+import SidebarSessionItem from '@/modules/sidebar/KvnSessionRow';
 import type { LLMProvider, Project, SessionWithProvider } from '@/shared/types';
 
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({

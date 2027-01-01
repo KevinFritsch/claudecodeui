@@ -45,7 +45,7 @@ export default function WorkShortcut({
     >
       <BriefcaseBusiness className={isLarge ? 'h-4 w-4' : 'h-3.5 w-3.5'} />
       {count > 0 && (
-        <span className="absolute -right-1 -top-1 min-w-[14px] rounded-full bg-red-500 px-1 text-center text-[9px] font-semibold leading-[14px] text-white">
+        <span className="absolute -right-1 -top-1 min-w-[14px] rounded-full bg-signal px-1 text-center text-[9px] font-semibold leading-[14px] text-signal-foreground">
           {count > 9 ? '9+' : count}
         </span>
       )}

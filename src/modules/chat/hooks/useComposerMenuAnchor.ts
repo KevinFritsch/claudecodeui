@@ -30,11 +30,20 @@ export function useComposerMenuAnchor(
     }
 
     const right = Math.max(VIEWPORT_MARGIN, window.innerWidth - rect.right);
+    // Kvn: a button in the left half of the composer opens its menu to the right,
+    // or the menu would cover the session list.
+    const composer = triggerRef.current?.closest('[data-slot="prompt-input"]')?.getBoundingClientRect();
+    const opensRight = composer !== undefined && rect.left + rect.width / 2 < composer.left + composer.width / 2;
     setAnchor({
       right,
+      left: opensRight
+        ? Math.max(VIEWPORT_MARGIN, Math.min(rect.left, window.innerWidth - preferredWidth - VIEWPORT_MARGIN))
+        : undefined,
       bottom: window.innerHeight - rect.top + MENU_GAP,
       maxHeight: Math.max(160, rect.top - MENU_GAP - VIEWPORT_MARGIN),
-      maxWidth: Math.max(200, Math.min(preferredWidth, window.innerWidth - right - VIEWPORT_MARGIN)),
+      maxWidth: opensRight
+        ? Math.min(preferredWidth, window.innerWidth - 2 * VIEWPORT_MARGIN)
+        : Math.max(200, Math.min(preferredWidth, window.innerWidth - right - VIEWPORT_MARGIN)),
     });
   }, [preferredWidth]);
 

@@ -25,7 +25,6 @@ const sessions = [leaf, unrelated, child, root];
 const props = (overrides: Partial<ComponentProps<typeof SidebarProjectSessions>> = {}): ComponentProps<typeof SidebarProjectSessions> => ({
   project: { projectId: 'project', displayName: 'Project', fullPath: '/workspace/project' },
   isExpanded: true, sessions, selectedSession: null, initialSessionsLoaded: true,
-  projectColor: '#6366f1',
   hasMoreSessions: false, isLoadingMoreSessions: false,
   activeSessions: new Set(), backgroundSessionIds: new Set(), attentionSessionIds: new Set(),
   currentTime: new Date('2026-10-18T00:00:00Z'), sessionRenameId: null, sessionRenameDraft: '',

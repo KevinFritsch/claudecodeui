@@ -7,11 +7,9 @@ import { beforeEach, test, vi } from 'vitest';
 import type { Project, SessionWithProvider, SidebarProjectListProps } from '@/shared/types';
 
 /**
- * The Projects list draws a session's state as a dot on the row's left edge:
- * amber when it needs the user, green when it was touched lately. A session
- * whose turn has ended while the tasks it launched still run takes that slot
- * in the purple of the workflow and agent cards, saying what is still going
- * on — while the spinner and the destructive-action lockout stay reserved for
+ * Kvn's session row shows its state at its end: a blue dot when it needs the
+ * user, a quiet grey one when its turn has ended while the tasks it launched
+ * still run. The spinner and the destructive-action lockout stay reserved for
  * a response in flight.
  */
 
@@ -28,7 +26,7 @@ vi.mock('@/modules/sidebar/SessionOptions', () => ({
   },
 }));
 
-const { default: SidebarSessionItem } = await import('@/modules/sidebar/SidebarSessionItem');
+const { default: SidebarSessionItem } = await import('@/modules/sidebar/KvnSessionRow');
 
 const t = ((key: string) => key) as unknown as SidebarProjectListProps['t'];
 const NOW = new Date('2026-08-21T10:00:00.000Z');
@@ -67,26 +65,24 @@ beforeEach(() => {
   recordedOptionsProps.length = 0;
 });
 
-test('background work shows as the purple dot in place of the green one, with nothing spinning', () => {
+test('background work shows as a quiet dot with its name, with nothing spinning', () => {
   const idle = renderRow({ isProcessing: false, hasBackgroundWork: false });
-  assert.ok(idle.container.querySelector('[role="status"].bg-green-500'), 'the fixture is a recently touched session');
+  assert.equal(idle.container.querySelectorAll('.kvn-dot').length, 0, 'an idle row has no mark');
   idle.unmount();
 
   const { container } = renderRow({ isProcessing: false, hasBackgroundWork: true });
 
-  const dot = container.querySelector('[role="status"]');
-  assert.ok(dot);
-  assert.ok(dot.className.includes('bg-purple-500'));
-  assert.ok(!dot.className.includes('bg-green-500'));
-  assert.equal(dot.getAttribute('aria-label'), 'tooltips.backgroundWorkIndicator');
-  assert.equal(container.querySelectorAll('.animate-spin').length, 0);
+  const dots = container.querySelectorAll('.kvn-dot-background');
+  assert.equal(dots.length, 1);
+  assert.equal(dots[0].getAttribute('aria-label'), 'tooltips.backgroundWorkIndicator');
+  assert.equal(container.querySelectorAll('.kvn-spinner').length, 0);
   assert.equal(recordedOptionsProps.at(-1)?.isProcessing, false, 'the row is not locked the way a responding one is');
 });
 
-test('a response in flight still spins and shows no dot', () => {
+test('a response in flight spins and shows no dot', () => {
   const { container } = renderRow({ isProcessing: true, hasBackgroundWork: false });
 
-  assert.equal(container.querySelector('[role="status"]'), null);
-  assert.equal(container.querySelectorAll('.animate-spin').length, 1);
+  assert.equal(container.querySelectorAll('.kvn-dot').length, 0);
+  assert.equal(container.querySelectorAll('.kvn-spinner').length, 1);
   assert.equal(recordedOptionsProps[0].isProcessing, true);
 });

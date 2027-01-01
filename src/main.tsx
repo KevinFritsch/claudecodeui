@@ -4,6 +4,8 @@ import { scan } from 'react-scan'
 
 import App from '@/App'
 import '@/index.css'
+// Kvn: our colours, fonts and corners, after index.css so they win.
+import '@/kvn-theme/theme.css'
 import 'katex/dist/katex.min.css'
 
 // Initialize i18n

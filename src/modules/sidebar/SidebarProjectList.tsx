@@ -2,7 +2,8 @@ import { useEffect } from 'react';
 
 import type { SidebarProjectListProps } from '@/shared/types';
 import { getPageTitle } from '@/shared/utils';
-import SidebarProjectItem from '@/modules/sidebar/SidebarProjectItem';
+// Kvn: our own project group and session rows; upstream's SidebarProjectItem is kept but unused.
+import SidebarProjectItem from '@/modules/sidebar/KvnProjectItem';
 import SidebarProjectsState from '@/modules/sidebar/SidebarProjectsState';
 
 

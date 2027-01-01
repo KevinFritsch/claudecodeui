@@ -61,8 +61,9 @@ const findFooterParts = (trigger: HTMLElement | null) => {
   if (!trigger || !footer) {
     return null;
   }
-  const tools = footer.querySelector<HTMLElement>(':scope > [data-slot="prompt-input-tools"]');
-  const controls = Array.from(footer.children).find((child) => child !== tools && child.contains(trigger));
+  // Kvn: the trigger sits in the left-hand group, so "tools" is the other one.
+  const controls = Array.from(footer.children).find((child) => child.contains(trigger));
+  const tools = Array.from(footer.children).find((child) => child !== controls);
   return tools && controls ? { trigger, footer, tools, controls } : null;
 };
 

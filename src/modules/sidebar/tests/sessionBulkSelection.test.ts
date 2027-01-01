@@ -50,7 +50,7 @@ vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({
   useCompactSidebar: () => isCompactLayout,
 }));
 
-const { default: SidebarProjectSessions } = await import('@/modules/sidebar/SidebarProjectSessions');
+const { default: SidebarProjectSessions } = await import('@/modules/sidebar/KvnProjectSessions');
 const { useSidebarController } = await import('@/modules/sidebar/hooks/useSidebarController');
 
 const NOW = new Date('2026-08-21T10:00:00.000Z');
@@ -120,7 +120,6 @@ const renderSessions = (overrides: ListOverrides = {}) =>
       onDeleteSession: noop,
       onLoadMoreSessions: noop,
       onNewSession: noop,
-      projectColor: "#60a5fa",
       selectedSessionIds: null,
       onSetSessionSelection: noop,
       onToggleSessionSelected: noop,
@@ -156,20 +155,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-test('the idle list offers Select and opens an empty selection with it', () => {
-  const onSetSessionSelection = vi.fn();
-  const { container } = renderSessions({ onSetSessionSelection });
+test('the idle list shows plain rows; selecting starts from the project menu', () => {
+  // Kvn: the project's "…" menu starts the selection, see kvnSidebar.test.tsx.
+  const { container } = renderSessions();
 
   assert.equal(checkboxes(container).length, 0, 'no row acts as a checkbox before selecting');
   assert.equal(recordedOptionsProps.length, SESSIONS.length, 'every row still has its options menu');
-
-  const selectButton = buttonWithText(container, 'sessions.select');
-  assert.ok(selectButton, 'the idle list offers to start selecting');
-
-  fireEvent.click(selectButton);
-  const selection = onSetSessionSelection.mock.calls[0][0] as SidebarSessionSelection;
-  assert.equal(selection.projectId, PROJECT.projectId);
-  assert.deepEqual([...selection.sessionIds], [], 'selection mode opens with nothing ticked');
+  assert.equal(buttonWithText(container, 'sessions.select'), null);
 });
 
 test('a list whose every session is running has nothing to offer Select for', () => {
@@ -294,9 +286,9 @@ test('a page emptied by deleting every loaded row keeps Load more', () => {
   const emptied = renderSessions({ sessions: [], hasMoreSessions: true, onLoadMoreSessions });
 
   assert.equal(
-    emptied.container.textContent?.includes('sessions.noSessions'),
+    emptied.container.textContent?.includes('sessions.newSession'),
     false,
-    'the server still has sessions, so the list must not say there are none',
+    'the server still has sessions, so the list must not look empty',
   );
   const loadMore = buttonWithText(emptied.container, 'Load more sessions');
   assert.ok(loadMore, 'the rest of the sessions stay reachable without a refresh');
@@ -305,7 +297,7 @@ test('a page emptied by deleting every loaded row keeps Load more', () => {
   emptied.unmount();
 
   const reallyEmpty = renderSessions({ sessions: [], hasMoreSessions: false });
-  assert.equal(reallyEmpty.container.textContent?.includes('sessions.noSessions'), true);
+  assert.equal(reallyEmpty.container.textContent?.includes('sessions.newSession'), true);
   assert.equal(buttonWithText(reallyEmpty.container, 'Load more sessions'), null);
 });
 

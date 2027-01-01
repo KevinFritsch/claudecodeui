@@ -3,13 +3,15 @@ import type { CSSProperties, DragEvent, ReactNode } from 'react';
 import { Folder, GitBranch, MessageSquare, MessageSquarePlus, Terminal, X } from 'lucide-react';
 
 import { LLMProviderLogo } from '@/shared/ui';
-import { cn, withAlpha } from '@/shared/utils';
+import { cn } from '@/shared/utils';
 import { useProjectColors } from '@/shared/hooks/useProjectColors';
 import { SESSION_DRAG_MIME } from '@/shared/constants';
 import type { ResolvedSplitPane, SessionDragPayload, SplitDropTarget, SplitPaneTab } from '@/shared/types';
 
 type WorkspaceSplitViewProps = {
   panes: ResolvedSplitPane[];
+  /** What a pane's session is doing, shown before its title. */
+  getPaneStatus?: (pane: ResolvedSplitPane) => 'running' | 'attention' | 'background' | null;
   /** Whether the chat tab is showing; the split view stays mounted but hidden on other tabs. */
   isVisible: boolean;
   onFocusPane: (paneId: string) => void;
@@ -44,6 +46,12 @@ const CELL_LABELS: Record<string, string> = {
   '0,1': 'Top half',
   '2,3': 'Bottom half',
 };
+
+const PANE_STATUS_LABELS = {
+  running: 'Working on a reply',
+  attention: 'Waiting for you',
+  background: 'Background work running',
+} as const;
 
 const sortedKey = (cells: number[]) => [...cells].sort((a, b) => a - b).join(',');
 
@@ -98,6 +106,7 @@ const isSessionDrag = (event: DragEvent) => event.dataTransfer.types.includes(SE
  */
 export default function WorkspaceSplitView({
   panes,
+  getPaneStatus,
   isVisible,
   onFocusPane,
   onClosePane,
@@ -113,6 +122,7 @@ export default function WorkspaceSplitView({
   const [dropTarget, setDropTarget] = useState<SplitDropTarget | null>(null);
 
   const isSplit = panes.length > 1;
+  const focusedProjectId = panes.find((pane) => pane.isFocused)?.project?.projectId ?? null;
 
   const targetFromPointer = useCallback((event: DragEvent): SplitDropTarget | null => {
     const rect = containerRef.current?.getBoundingClientRect();
@@ -207,25 +217,21 @@ export default function WorkspaceSplitView({
       onDragLeave={handleDragLeave}
       onDropCapture={handleDrop}
     >
-      <div className={cn('grid h-full grid-cols-2 grid-rows-2', isSplit && 'gap-px bg-border/70')}>
+      <div className={cn('grid h-full grid-cols-2 grid-rows-2', 'gap-2.5')}>
         {panes.map((pane) => {
           const hasChat = Boolean(pane.session) || pane.isFocused;
-          // The focused pane is outlined in its project's colour, so in a split
-          // it is clear which project the header, tabs and URL now follow.
-          const projectColor = pane.project
-            ? getProjectColor(pane.project.projectId, pane.project.displayName)
+          const status = pane.session ? getPaneStatus?.(pane) ?? null : null;
+          // Panes normally share the tab's project; only an odd one out needs its name.
+          const otherProject = pane.project && focusedProjectId !== null && pane.project.projectId !== focusedProjectId
+            ? pane.project
             : null;
-          const isHighlighted = isSplit && pane.isFocused && projectColor;
           return (
             <div
               key={pane.paneId}
-              style={{
-                ...gridPlacement(pane.cells),
-                ...(isHighlighted ? { boxShadow: `inset 0 0 0 1px ${withAlpha(projectColor, 0.6)}` } : {}),
-              }}
+              style={gridPlacement(pane.cells)}
               className={cn(
-                'relative flex min-h-0 min-w-0 flex-col overflow-hidden bg-background',
-                isSplit && pane.isFocused && !projectColor && 'ring-1 ring-inset ring-primary/40',
+                'kvn-panel relative flex min-h-0 min-w-0 flex-col overflow-hidden rounded-t-[18px] border-t border-border md:rounded-[18px] md:border',
+                isSplit && pane.isFocused && 'md:border-input',
               )}
               onPointerDownCapture={(event) => {
                 // The close button must not focus the pane it is closing.
@@ -235,22 +241,20 @@ export default function WorkspaceSplitView({
             >
               {/* Kvn: every pane gets a session bar (title + its own Chat/Shell/Files/Source
                   Control), single pane included, so session controls always live with the session. */}
-              <div
-                className={cn(
-                  'flex h-9 flex-shrink-0 items-center gap-2 border-b border-border/60 px-2.5 text-xs',
-                  !isSplit || pane.isFocused ? 'text-foreground' : 'bg-muted/30 text-muted-foreground',
-                  isSplit && pane.isFocused && !projectColor && 'bg-primary/5',
-                )}
-                style={isHighlighted ? {
-                  backgroundColor: withAlpha(projectColor, 0.1),
-                  boxShadow: `inset 0 2px 0 ${projectColor}`,
-                } : undefined}
-              >
-                {pane.session && (
-                  <LLMProviderLogo
-                    provider={pane.session.__provider ?? 'claude'}
-                    className="h-3.5 w-3.5 flex-shrink-0"
+              <div className={cn(
+                'flex h-12 flex-shrink-0 items-center gap-2.5 pl-4 pr-2 text-sm md:pl-[18px]',
+                isSplit && !pane.isFocused && 'text-muted-foreground [&_h2]:text-muted-foreground',
+              )}>
+                {status && (
+                  <span
+                    role="status"
+                    aria-label={PANE_STATUS_LABELS[status]}
+                    title={PANE_STATUS_LABELS[status]}
+                    className={status === 'running' ? 'kvn-spinner' : cn('kvn-dot', status === 'background' && 'kvn-dot-background')}
                   />
+                )}
+                {pane.session?.__provider && pane.session.__provider !== 'claude' && (
+                  <LLMProviderLogo provider={pane.session.__provider} className="h-4 w-4 flex-shrink-0" />
                 )}
                 <div className="min-w-0 flex-1 basis-24">
                   {hasChat && renderPaneTitle ? renderPaneTitle(pane) : (
@@ -260,14 +264,14 @@ export default function WorkspaceSplitView({
                   )}
                 </div>
                 {hasChat && renderPaneExtras?.(pane, isSplit)}
-                {isSplit && pane.project?.displayName && projectColor && (
-                  <span className="flex min-w-0 max-w-[30%] flex-shrink-0 items-center gap-1.5" title={pane.project.displayName}>
+                {otherProject && (
+                  <span className="flex min-w-0 max-w-[30%] flex-shrink-0 items-center gap-1.5 text-xs text-muted-foreground" title={otherProject.displayName}>
                     <span
-                      className="h-2 w-2 flex-shrink-0 rounded-full"
-                      style={{ backgroundColor: projectColor, boxShadow: `0 0 0 2px ${withAlpha(projectColor, 0.2)}` }}
+                      className="h-2 w-2 flex-shrink-0 rounded-[3px]"
+                      style={{ backgroundColor: getProjectColor(otherProject.projectId, otherProject.displayName) }}
                       aria-hidden
                     />
-                    <span className="hidden truncate text-muted-foreground/80 xl:inline">{pane.project.displayName}</span>
+                    <span className="truncate">{otherProject.displayName}</span>
                   </span>
                 )}
                 {hasChat && pane.project && (
@@ -282,15 +286,13 @@ export default function WorkspaceSplitView({
                         title={label}
                         onClick={() => onPaneTabChange(pane.paneId, tab)}
                         className={cn(
-                          'flex h-6 items-center gap-1.5 rounded transition-colors',
-                          isSplit ? 'w-6 justify-center' : 'px-2',
+                          'flex h-7 w-7 items-center justify-center rounded-[9px] transition-colors',
                           pane.tab === tab
-                            ? 'bg-accent font-medium text-foreground'
+                            ? 'bg-accent text-foreground'
                             : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
                         )}
                       >
-                        <Icon className={isSplit ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
-                        {!isSplit && <span className="hidden sm:inline">{label}</span>}
+                        <Icon className="h-4 w-4" />
                       </button>
                     ))}
                   </div>
@@ -300,11 +302,11 @@ export default function WorkspaceSplitView({
                     type="button"
                     aria-label="Close pane"
                     title="Close pane"
-                    className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                    className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-[9px] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                     data-pane-close
                     onClick={() => onClosePane(pane.paneId)}
                   >
-                    <X className="h-3.5 w-3.5" />
+                    <X className="h-4 w-4" />
                   </button>
                 )}
               </div>
@@ -330,7 +332,7 @@ export default function WorkspaceSplitView({
             className="absolute p-1.5 transition-all duration-100 ease-out"
             style={previewPlacement(previewCells)}
           >
-            <div className="flex h-full w-full items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/15 text-sm font-medium text-primary">
+            <div className="flex h-full w-full items-center justify-center rounded-[18px] border border-signal bg-signal/15 text-sm font-medium text-foreground backdrop-blur-sm">
               {previewLabel}
             </div>
           </div>

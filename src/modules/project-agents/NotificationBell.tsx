@@ -91,7 +91,7 @@ function NotificationList({ anchor, onClose }: { anchor: HTMLElement; onClose: (
                   <span className="block truncate text-sm font-medium">{notification.title}</span>
                   <span className="line-clamp-3 break-words text-xs text-muted-foreground">{notification.body.replace(/[*_`#]/g, '')}</span>
                 </span>
-                {notification.readAt === null && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-red-500" aria-label="Unread" />}
+                {notification.readAt === null && <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-signal" aria-label="Unread" />}
               </button>
             </li>
           );
@@ -121,7 +121,7 @@ export function NotificationBell({ className, iconClassName = 'h-3.5 w-3.5' }: {
     <>
       <button type="button" onClick={(event) => setAnchor(anchor ? null : event.currentTarget)} aria-label={label} aria-expanded={anchor !== null} title={label} className={cn('relative flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-accent/80 hover:text-foreground', className)}>
         <Bell className={iconClassName} />
-        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[14px] rounded-full bg-red-500 px-1 text-center text-[9px] font-semibold leading-[14px] text-white">{unread > 9 ? '9+' : unread}</span>}
+        {unread > 0 && <span className="absolute -right-0.5 -top-0.5 min-w-[14px] rounded-full bg-signal px-1 text-center text-[9px] font-semibold leading-[14px] text-signal-foreground">{unread > 9 ? '9+' : unread}</span>}
       </button>
       {anchor && <NotificationList anchor={anchor} onClose={() => setAnchor(null)} />}
     </>

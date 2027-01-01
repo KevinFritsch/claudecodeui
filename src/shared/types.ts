@@ -943,6 +943,8 @@ export type BackgroundSendPrompt = {
 
 /** Viewport-relative placement box (right/bottom offsets plus max height and width) computed for a composer popover so the model and permission menus stay inside the window. */
 export type ComposerMenuAnchor = {
+  /** Kvn: set when the menu opens to the right of its button; used instead of `right`. */
+  left?: number;
   right: number;
   bottom: number;
   maxHeight: number;

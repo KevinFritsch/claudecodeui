@@ -1,8 +1,7 @@
-import type { CSSProperties } from 'react';
 import { X } from 'lucide-react';
 
 import { useProjectColors } from '@/shared/hooks/useProjectColors';
-import { cn, withAlpha } from '@/shared/utils';
+import { cn } from '@/shared/utils';
 
 type ProjectTab = {
   projectId: string | null;
@@ -18,97 +17,74 @@ type WorkspaceProjectTabsProps = {
 };
 
 /**
- * Rendered by WorkspaceMain above the chat area: one tab per project, each
- * keeping its own split of sessions. The active tab carries its project's
- * colour; a tab can be closed once there is another to fall back to.
+ * Rendered by WorkspaceMain at the start of the top bar: one pill per project,
+ * each keeping its own split of sessions. A project can be closed once there
+ * is another to fall back to.
  */
 export default function WorkspaceProjectTabs({ tabs, onSelect, onClose }: WorkspaceProjectTabsProps) {
   const { getProjectColor } = useProjectColors();
   if (tabs.length === 0) return null;
   const canClose = tabs.length > 1;
-  const active = tabs.find((tab) => tab.isActive);
-  const activeColor = active ? getProjectColor(active.projectId, active.label) : null;
 
   return (
-    <div
-      role="tablist"
-      aria-label="Project tabs"
-      className="scrollbar-hide flex flex-shrink-0 items-end gap-1 overflow-x-auto border-b-2 bg-muted/20 px-2 pt-1.5"
-      // The bar's bottom edge takes the active project's colour.
-      style={{ borderBottomColor: activeColor ? withAlpha(activeColor, 0.55) : undefined }}
-    >
-      {tabs.map((tab) => {
-        const color = getProjectColor(tab.projectId, tab.label);
-        return (
-          <div
-            key={tab.projectId ?? 'unassigned'}
-            role="tab"
-            aria-selected={tab.isActive}
-            tabIndex={0}
-            onClick={() => onSelect(tab.projectId)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ' ') {
-                event.preventDefault();
-                onSelect(tab.projectId);
-              }
-            }}
-            onAuxClick={(event) => {
-              // Middle-click closes, like browser tabs.
-              if (event.button === 1 && canClose) onClose(tab.projectId);
-            }}
-            className={cn(
-              'group relative flex max-w-[220px] cursor-pointer select-none items-center gap-2 overflow-hidden rounded-t-lg border border-b-0 px-3.5 py-2 text-xs font-medium transition-colors',
-              tab.isActive
-                ? 'text-foreground'
-                : 'border-transparent text-muted-foreground hover:bg-[var(--tab-hover)] hover:text-foreground',
-            )}
-            style={{
-              '--tab-hover': withAlpha(color, 0.1),
-              ...(tab.isActive ? {
-                backgroundColor: withAlpha(color, 0.16),
-                borderColor: withAlpha(color, 0.45),
-              } : {}),
-            } as CSSProperties}
-            title={tab.label}
+    <div role="tablist" aria-label="Project tabs" className="scrollbar-hide flex items-center gap-1 overflow-x-auto">
+      {tabs.map((tab) => (
+        <div
+          key={tab.projectId ?? 'unassigned'}
+          role="tab"
+          aria-selected={tab.isActive}
+          tabIndex={0}
+          onClick={() => onSelect(tab.projectId)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              onSelect(tab.projectId);
+            }
+          }}
+          onAuxClick={(event) => {
+            // Middle-click closes, like browser tabs.
+            if (event.button === 1 && canClose) onClose(tab.projectId);
+          }}
+          className={cn(
+            'group/tab flex h-9 max-w-[220px] flex-shrink-0 cursor-pointer select-none items-center gap-2.5 rounded-[11px] px-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
+            tab.isActive ? 'bg-accent text-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
+          )}
+          title={tab.label}
+        >
+          <span
+            className="flex h-5 w-5 flex-shrink-0 items-center justify-center rounded-md text-[11px] font-bold leading-none text-black/75"
+            style={{ backgroundColor: getProjectColor(tab.projectId, tab.label) }}
+            aria-hidden
           >
-            {/* Project colour bar across the top: solid on the active tab, a hint on hover. */}
-            <span
-              className={cn(
-                'pointer-events-none absolute inset-x-0 top-0 h-[3px] transition-opacity',
-                tab.isActive ? 'opacity-100' : 'opacity-0 group-hover:opacity-50',
-              )}
-              style={{ backgroundColor: color }}
-              aria-hidden
-            />
-            <span
-              className="h-2 w-2 flex-shrink-0 rounded-full"
-              style={{ backgroundColor: color, boxShadow: `0 0 0 2px ${withAlpha(color, 0.2)}` }}
-              aria-hidden
-            />
-            <span className="truncate" style={tab.isActive ? { color } : undefined}>{tab.label}</span>
-            {tab.sessionCount > 1 && (
-              <span className="rounded bg-muted px-1 text-[10px] tabular-nums text-muted-foreground">{tab.sessionCount}</span>
-            )}
+            {tab.label.trim().charAt(0).toUpperCase() || '?'}
+          </span>
+          <span className="truncate">{tab.label}</span>
+          {/* The count gives its place to the close button on hover, so nothing moves. */}
+          <span className="relative flex h-5 min-w-5 flex-shrink-0 items-center justify-center">
+            <span className={cn(
+              'flex h-5 min-w-5 items-center justify-center rounded-full bg-foreground/10 px-1.5 text-[11.5px] tabular-nums text-muted-foreground',
+              tab.sessionCount === 0 && 'invisible',
+              canClose && 'group-focus-within/tab:invisible group-hover/tab:invisible',
+            )}>
+              {tab.sessionCount}
+            </span>
             {canClose && (
               <button
                 type="button"
-                aria-label={`Close ${tab.label} tab`}
-                title="Close tab"
+                aria-label={`Close ${tab.label}`}
+                title={`Close ${tab.label}`}
                 onClick={(event) => {
                   event.stopPropagation();
                   onClose(tab.projectId);
                 }}
-                className={cn(
-                  'flex h-4 w-4 flex-shrink-0 items-center justify-center rounded text-muted-foreground transition-opacity hover:bg-accent hover:text-foreground',
-                  tab.isActive ? 'opacity-70' : 'opacity-0 group-hover:opacity-70',
-                )}
+                className="absolute inset-0 m-auto flex h-5 w-5 items-center justify-center rounded-md opacity-0 transition-opacity hover:bg-foreground/10 focus-visible:opacity-100 group-hover/tab:opacity-100"
               >
-                <X className="h-3 w-3" />
+                <X className="h-3.5 w-3.5" />
               </button>
             )}
-          </div>
-        );
-      })}
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

@@ -28,7 +28,7 @@ export default function SidebarCollapsed({
   const sessionUsage = useClaudeSessionUsage();
 
   return (
-    <div className="flex h-full w-12 flex-col items-center gap-1 bg-background/80 py-3 backdrop-blur-sm">
+    <div className="flex h-full w-14 flex-col items-center gap-1 bg-background py-3">
       {/* Expand button with brand logo */}
       <button
         onClick={onExpand}
@@ -39,7 +39,6 @@ export default function SidebarCollapsed({
         <PanelLeftOpen className="h-4 w-4 text-muted-foreground transition-colors group-hover:text-foreground" />
       </button>
 
-      <div className="nav-divider my-1 w-6" />
 
       <NotificationBell className="h-8 w-8" iconClassName="h-4 w-4" />
 
@@ -84,8 +83,8 @@ export default function SidebarCollapsed({
           aria-label={t('common:versionUpdate.ariaLabels.updateAvailable')}
           title={t('common:versionUpdate.ariaLabels.updateAvailable')}
         >
-          <Sparkles className="h-4 w-4 text-blue-500" />
-          <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 animate-pulse rounded-full bg-blue-500" />
+          <Sparkles className="h-4 w-4 text-signal" />
+          <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 animate-pulse rounded-full bg-signal" />
         </button>
       )}
 

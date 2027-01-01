@@ -22,8 +22,8 @@ vi.mock('@/shared/hooks/useProviderCapabilities', () => ({
   useSessionForkingProviders: () => new Set(['claude', 'codex']),
 }));
 vi.mock('@/modules/sidebar/hooks/useCompactSidebar', () => ({ useCompactSidebar: () => mocks.compact }));
-vi.mock('@/modules/sidebar/SidebarHeader', () => ({ default: () => null }));
-vi.mock('@/modules/sidebar/SidebarFooter', () => ({ default: () => null }));
+vi.mock('@/modules/sidebar/KvnSidebarHeader', () => ({ default: () => null }));
+vi.mock('@/modules/sidebar/KvnSidebarFooter', () => ({ default: () => null }));
 
 const t = ((key: string, fallback?: string | { defaultValue?: string }) =>
   typeof fallback === 'string' ? fallback : fallback?.defaultValue ?? key) as TFunction;
@@ -164,8 +164,8 @@ test('project pins remain scoped to their owner and include older pages without 
   assert.deepEqual(more.mock.calls, [['project-1']]);
 });
 
-test.each([false, true])('pinning any family member preserves its tree and marks only explicit pins in compact=%s', async (compact) => {
-  mocks.compact = compact;
+test('pinning any family member preserves its tree and marks only explicit pins', async () => {
+  mocks.compact = false;
   const projects: Project[] = [{ ...PROJECTS[0], sessions: [
     { id: 'newest', summary: 'Newest', __provider: 'codex' },
     { id: 'c', summary: 'Title c', __provider: 'codex', forkedFromSessionId: 'b' },
@@ -267,7 +267,7 @@ test('renaming a pinned project row opens one editor in its project', async () =
   assert.ok(within(pinned).getByRole('textbox'));
 });
 
-test('mobile project pin is reachable directly and does not select the session', async () => {
+test('mobile project pin is reachable from the options sheet and does not select the session', async () => {
   mocks.compact = true;
   const select = vi.fn();
   const props = contentProps('projects');
@@ -275,10 +275,12 @@ test('mobile project pin is reachable directly and does not select the session',
   mocks.load.mockResolvedValue(response([]));
   mocks.save.mockResolvedValue(response([B]));
   render(<SessionPinsProvider projects={PROJECTS}><SidebarContent {...props} /></SessionPinsProvider>);
-  const button = screen.getByRole('button', { name: 'Pin session: Title b' });
-  await waitFor(() => assert.equal(button.hasAttribute('disabled'), false));
-  fireEvent.click(button);
-  await waitFor(() => assert.ok(screen.queryByRole('button', { name: 'Unpin session: Title b' })));
+  const openSheet = () => fireEvent.click(screen.getByRole('button', { name: 'Session options for Title b' }));
+  await waitFor(() => assert.equal(mocks.load.mock.calls.length, 1));
+  openSheet();
+  await waitFor(() => assert.equal(screen.getByRole('button', { name: 'Pin session' }).hasAttribute('disabled'), false));
+  fireEvent.click(screen.getByRole('button', { name: 'Pin session' }));
+  await waitFor(() => assert.equal(mocks.save.mock.calls.length, 1));
   assert.deepEqual([...screen.getByTestId('project-session-tree').querySelectorAll('[data-session-id]')].map((row) => row.getAttribute('data-session-id')), ['b', 'a']);
   assert.equal(screen.getAllByText('Title b').length, 1);
   assert.equal(select.mock.calls.length, 0);

@@ -77,6 +77,7 @@ const PROJECT: Project = {
 const header = (activeTab: AppTab) => (
   <WebSocketProvider>
     <WorkspaceHeader
+      projectTabs={null}
       activeTab={activeTab}
       setActiveTab={() => undefined}
       splitLayout="single"

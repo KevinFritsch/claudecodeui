@@ -238,7 +238,7 @@ export default function SidebarRecentConversations({
                     <div
                       role="status"
                       aria-label={t('tooltips.attentionRequiredIndicator', { defaultValue: 'Session needs attention' })}
-                      className="h-2 w-2 animate-pulse rounded-full bg-amber-500"
+                      className="h-2 w-2 rounded-full bg-signal"
                     />
                   </Tooltip>
                 </div>
@@ -251,25 +251,25 @@ export default function SidebarRecentConversations({
                 onDragStart={handleDragStart}
                 data-testid="recent-conversation-row"
                 className={cn(
-                  'flex min-w-0 items-center gap-2 rounded-lg px-2 py-2 text-left transition-colors',
-                  pins?.pinnedIds.has(conversation.sessionId) ? 'pr-[4.5rem] group-hover:pr-[8.5rem]' : 'pr-11 group-hover:pr-[8.5rem]',
+                  'flex min-w-0 items-center gap-2 rounded-[10px] px-2.5 py-2 text-left transition-colors',
+                  'group-hover:pr-[7.5rem] [@media(hover:none)]:pr-[7.5rem]',
                   isSelected
-                    ? 'bg-primary/10 text-foreground'
+                    ? 'bg-accent text-foreground'
                     : 'text-foreground hover:bg-accent/60',
                 )}
               >
                 <span className={cn(
                   'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md',
-                  isSelected ? 'bg-primary/10' : 'bg-muted/60',
+                  'bg-muted/60',
                 )}>
                   <LLMProviderLogo provider={conversation.provider} className="h-3.5 w-3.5" />
                 </span>
 
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-normal leading-4">
+                  <span className="block truncate text-[13.5px] font-medium leading-[18px]">
                     {conversation.sessionTitle}
                   </span>
-                  <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[10px] leading-3 text-muted-foreground">
+                  <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[12px] leading-4 text-muted-foreground">
                     <span
                       className="h-2 w-2 flex-shrink-0 rounded-full"
                       style={{
@@ -301,7 +301,7 @@ export default function SidebarRecentConversations({
                           <span
                             role="status"
                             aria-label={t('tooltips.backgroundWorkIndicator', 'Background work running')}
-                            className="h-2 w-2 flex-shrink-0 animate-pulse rounded-full bg-purple-500 dark:bg-purple-400"
+                            className="h-2 w-2 flex-shrink-0 animate-pulse rounded-full bg-muted-foreground"
                           />
                         </Tooltip>
                       </>
@@ -318,7 +318,7 @@ export default function SidebarRecentConversations({
               </a>
 
               <SessionOptions
-                className="absolute inset-y-0 right-2"
+                className={cn('absolute inset-y-0 right-1', sessionRename && 'left-1.5')}
                 sessionId={conversation.sessionId}
                 sessionName={conversation.sessionTitle}
                 provider={conversation.provider}

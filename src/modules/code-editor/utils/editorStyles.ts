@@ -1,11 +1,11 @@
 export const getEditorLoadingStyles = (isDarkMode: boolean) => {
   return `
     .code-editor-loading {
-      background-color: ${isDarkMode ? '#111827' : '#ffffff'} !important;
+      background-color: ${isDarkMode ? '#141416' : '#ffffff'} !important;
     }
 
     .code-editor-loading:hover {
-      background-color: ${isDarkMode ? '#111827' : '#ffffff'} !important;
+      background-color: ${isDarkMode ? '#141416' : '#ffffff'} !important;
     }
   `;
 };
@@ -41,13 +41,13 @@ export const getEditorStyles = (isDarkMode: boolean) => {
     }
 
     .cm-gutter.cm-gutter-minimap {
-      background-color: ${isDarkMode ? '#1e1e1e' : '#f5f5f5'};
+      background-color: ${isDarkMode ? '#141416' : '#f5f5f5'};
     }
 
     .cm-editor-toolbar-panel {
       padding: 4px 10px;
-      background-color: ${isDarkMode ? '#1f2937' : '#ffffff'};
-      border-bottom: 1px solid ${isDarkMode ? '#374151' : '#e5e7eb'};
+      background-color: ${isDarkMode ? '#141416' : '#ffffff'};
+      border-bottom: 1px solid ${isDarkMode ? '#25252a' : '#e5e7eb'};
       color: ${isDarkMode ? '#d1d5db' : '#374151'};
       font-size: 12px;
     }

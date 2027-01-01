@@ -29,7 +29,7 @@
     --card-foreground: 36 25% 4%;
     --popover: 0 0% 100%;
     --popover-foreground: 36 25% 4%;
-    --primary: 243 71% 63%;
+    --primary: 221.2 83.2% 53.3%;
     --primary-foreground: 210 40% 98%;
     --secondary: 44 15% 91%;
     --secondary-foreground: 36 15% 18%;
@@ -41,20 +41,20 @@
     --destructive-foreground: 210 40% 98%;
     --border: 44 14% 87%;
     --input: 44 14% 87%;
-    --ring: 243 71% 63%;
+    --ring: 221.2 83.2% 53.3%;
     --radius: 0.5rem;
 
     /* Nav design tokens */
     --nav-glass-bg: 44 22% 96% / 0.7;
     --nav-glass-blur: 20px;
     --nav-glass-saturate: 1.8;
-    --nav-tab-glow: 243 71% 63% / 0.18;
-    --nav-tab-ring: 243 71% 63% / 0.10;
+    --nav-tab-glow: 221.2 83.2% 53.3% / 0.18;
+    --nav-tab-ring: 221.2 83.2% 53.3% / 0.10;
     --nav-float-shadow: 0 0% 0% / 0.06;
     --nav-float-ring: 44 14% 87% / 0.5;
     --nav-divider-color: 44 14% 87% / 0.5;
     --nav-input-bg: 44 15% 91% / 0.5;
-    --nav-input-focus-ring: 243 71% 63% / 0.22;
+    --nav-input-focus-ring: 221.2 83.2% 53.3% / 0.22;
 
     /* Safe area CSS variables */
     --safe-area-inset-top: env(safe-area-inset-top);
@@ -91,7 +91,7 @@
     --card-foreground: 40 8% 93%;
     --popover: 0 0% 12%;
     --popover-foreground: 40 8% 93%;
-    --primary: 242 88% 77%;
+    --primary: 217.2 91.2% 59.8%;
     --primary-foreground: 0 0% 8%;
     --secondary: 0 0% 17%;
     --secondary-foreground: 40 8% 93%;
@@ -103,19 +103,19 @@
     --destructive-foreground: 40 8% 93%;
     --border: 0 0% 17%;
     --input: 0 0% 23%;
-    --ring: 242 88% 77%;
+    --ring: 217.2 91.2% 59.8%;
 
     /* Nav design tokens — dark overrides */
     --nav-glass-bg: 0 0% 12% / 0.55;
     --nav-glass-blur: 24px;
     --nav-glass-saturate: 1.6;
-    --nav-tab-glow: 242 88% 77% / 0.25;
-    --nav-tab-ring: 242 88% 77% / 0.15;
+    --nav-tab-glow: 217.2 91.2% 59.8% / 0.25;
+    --nav-tab-ring: 217.2 91.2% 59.8% / 0.15;
     --nav-float-shadow: 0 0% 0% / 0.35;
     --nav-float-ring: 0 0% 17% / 0.3;
     --nav-divider-color: 0 0% 17% / 0.5;
     --nav-input-bg: 0 0% 17% / 0.5;
-    --nav-input-focus-ring: 242 88% 77% / 0.25;
+    --nav-input-focus-ring: 217.2 91.2% 59.8% / 0.25;
   }
 }
 
@@ -495,9 +495,6 @@
   .dark textarea::placeholder {
     color: rgb(75 85 99) !important; /* gray-600 - darker gray */
     opacity: 1 !important;
-    /* Kvn: the dark textarea rule above forces -webkit-text-fill-color to near-white,
-       which also painted placeholders white (they looked like typed text). */
-    -webkit-text-fill-color: rgb(107 114 128) !important; /* gray-500 */
   }
   
   /* More specific selector for chat input textarea */
@@ -1028,32 +1025,3 @@
     }
   }
 }
-
-/* Kvn: syntax colors in git diffs, close to the IDE (Palenight-like in dark mode). */
-.diff-code .token.comment, .diff-code .token.prolog, .diff-code .token.doctype { color: #a0a1a7; font-style: italic; }
-.diff-code .token.keyword, .diff-code .token.important, .diff-code .token.atrule .token.rule { color: #a626a4; }
-.diff-code .token.keyword.module, .diff-code .token.keyword.control-flow { color: #0184bc; font-style: italic; }
-.diff-code .token.function, .diff-code .token.method { color: #4078f2; }
-.diff-code .token.class-name, .diff-code .token.builtin, .diff-code .token.maybe-class-name { color: #c18401; }
-.diff-code .token.string, .diff-code .token.template-string, .diff-code .token.char, .diff-code .token.attr-value { color: #50a14f; }
-.diff-code .token.template-punctuation, .diff-code .token.interpolation-punctuation { color: #50a14f; }
-.diff-code .token.interpolation { color: inherit; }
-.diff-code .token.number, .diff-code .token.boolean, .diff-code .token.constant { color: #986801; }
-.diff-code .token.operator, .diff-code .token.regex, .diff-code .token.entity, .diff-code .token.url { color: #0184bc; }
-.diff-code .token.punctuation { color: #383a42; opacity: 0.8; }
-.diff-code .token.property, .diff-code .token.tag, .diff-code .token.selector { color: #e45649; }
-.diff-code .token.attr-name, .diff-code .token.parameter { color: #986801; }
-.diff-code .token.decorator, .diff-code .token.annotation { color: #4078f2; }
-.dark .diff-code .token.comment, .dark .diff-code .token.prolog, .dark .diff-code .token.doctype { color: #676e95; }
-.dark .diff-code .token.keyword, .dark .diff-code .token.important, .dark .diff-code .token.atrule .token.rule { color: #c792ea; }
-.dark .diff-code .token.keyword.module, .dark .diff-code .token.keyword.control-flow { color: #89ddff; }
-.dark .diff-code .token.function, .dark .diff-code .token.method { color: #82aaff; }
-.dark .diff-code .token.class-name, .dark .diff-code .token.builtin, .dark .diff-code .token.maybe-class-name { color: #ffcb6b; }
-.dark .diff-code .token.string, .dark .diff-code .token.template-string, .dark .diff-code .token.char, .dark .diff-code .token.attr-value,
-.dark .diff-code .token.template-punctuation, .dark .diff-code .token.interpolation-punctuation { color: #c3e88d; }
-.dark .diff-code .token.number, .dark .diff-code .token.boolean, .dark .diff-code .token.constant { color: #f78c6c; }
-.dark .diff-code .token.operator, .dark .diff-code .token.regex, .dark .diff-code .token.entity, .dark .diff-code .token.url { color: #89ddff; }
-.dark .diff-code .token.punctuation { color: #a6accd; }
-.dark .diff-code .token.property, .dark .diff-code .token.tag, .dark .diff-code .token.selector { color: #f07178; }
-.dark .diff-code .token.attr-name, .dark .diff-code .token.parameter { color: #ffcb6b; }
-.dark .diff-code .token.decorator, .dark .diff-code .token.annotation { color: #82aaff; }

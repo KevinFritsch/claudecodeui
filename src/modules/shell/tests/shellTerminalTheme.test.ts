@@ -209,7 +209,7 @@ test('a terminal opened in dark mode keeps the existing dark palette', () => {
   renderShellTerminal();
 
   assert.equal(terminals.length, 1);
-  assert.equal(terminals[0].options.theme?.background, '#1e1e1e');
+  assert.equal(terminals[0].options.theme?.background, '#141416');
   assert.equal(terminals[0].options.minimumContrastRatio, 1);
 });
 
@@ -225,7 +225,7 @@ test('toggling the theme repaints the open terminal without rebuilding it or clo
   assert.equal(terminals.length, 1, 'a theme switch must not create a second terminal');
   assert.equal(terminals[0].disposed, false, 'the running terminal must not be disposed');
   assert.equal(closeSocket.mock.calls.length, 0, 'the pty socket must stay open');
-  assert.equal(terminals[0].options.theme?.background, '#1e1e1e');
+  assert.equal(terminals[0].options.theme?.background, '#141416');
   assert.equal(terminals[0].options.minimumContrastRatio, 1);
 
   act(() => {

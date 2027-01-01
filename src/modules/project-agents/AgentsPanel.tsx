@@ -30,7 +30,7 @@ const LINK_OPTIONS: Array<{ value: LinkCondition; label: string }> = [
 function Switch({ isOn, label, onChange }: { isOn: boolean; label: string; onChange: (isOn: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={isOn} aria-label={label} onClick={() => onChange(!isOn)} className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${isOn ? 'bg-primary' : 'bg-muted-foreground/40'}`}>
-      <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${isOn ? 'translate-x-4' : ''}`} />
+      <span className={`absolute left-0.5 top-0.5 h-4 w-4 rounded-full bg-background transition-transform ${isOn ? 'translate-x-4' : ''}`} />
     </button>
   );
 }

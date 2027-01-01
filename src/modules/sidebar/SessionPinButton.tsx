@@ -19,8 +19,8 @@ export default function SessionPinButton({ sessionId, sessionName, t }: {
     <button
       type="button"
       className={cn(
-        'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40',
-        isPinned ? 'text-primary' : 'text-muted-foreground/50 hover:text-foreground',
+        'flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40',
+        isPinned ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
       )}
       title={label}
       aria-label={`${label}: ${sessionName}`}
@@ -33,7 +33,7 @@ export default function SessionPinButton({ sessionId, sessionName, t }: {
       }}
     >
       {isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : (
-        <Pin className={cn('h-3.5 w-3.5', isPinned && 'fill-primary/15')} />
+        <Pin className={cn('h-3.5 w-3.5', isPinned && 'fill-current')} />
       )}
     </button>
   );

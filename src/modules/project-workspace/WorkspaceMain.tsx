@@ -12,6 +12,7 @@ import { AgentsPanel, useAgentsSummary } from '@/modules/project-agents';
 import { SessionsOverview } from '@/modules/session-overview';
 import { SessionWorkLinks, WorkPanel, useWorkBadge, useWorkConfig } from '@/modules/work';
 import type { AppTab, DirectoryRevealRequest, Project, ProjectSession, ResolvedSplitPane, SessionEstablishedContext, SessionNavigationOptions, SettingsMainTab, SplitPaneTab } from '@/shared/types';
+import { cn } from '@/shared/utils';
 import { useUiPreferences } from '@/shared/context/UiPreferencesContext';
 import { useFileOpenResolver } from '@/modules/project-workspace/hooks/useFileOpenResolver';
 import { EditorSidebar, useEditorSidebar } from '@/modules/code-editor';
@@ -316,6 +317,14 @@ function WorkspaceMain({
     ) : null
   ), [isMobile]);
 
+  const getPaneStatus = useCallback((pane: ResolvedSplitPane) => {
+    const id = pane.session?.id;
+    if (!id) return null;
+    if (backgroundSessionIds.has(id)) return 'background';
+    if (busySessionIds.has(id)) return 'running';
+    return attentionSessionIds.has(id) ? 'attention' : null;
+  }, [attentionSessionIds, backgroundSessionIds, busySessionIds]);
+
   const handlePaneTabChange = useCallback((paneId: string, tab: SplitPaneTab) => {
     setPaneTab(paneId, tab);
   }, [setPaneTab]);
@@ -334,14 +343,16 @@ function WorkspaceMain({
 
   return (
     <div className="flex h-full flex-col">
-      {/* Kvn: top-down hierarchy: project tabs, then the project bar (Sessions/Work),
-          then each session's own bar inside the split view. */}
-      <WorkspaceProjectTabs
-        tabs={splitLayout.tabs}
-        onSelect={splitLayout.selectTab}
-        onClose={splitLayout.closeTab}
-      />
+      {/* Kvn: one bar (open projects, the project's views, the chat layout), then
+          floating cards: a card per session, or one card for any other view. */}
       <WorkspaceHeader
+        projectTabs={(
+          <WorkspaceProjectTabs
+            tabs={splitLayout.tabs}
+            onSelect={splitLayout.selectTab}
+            onClose={splitLayout.closeTab}
+          />
+        )}
         activeTab={isPaneTabActive ? focusedPaneTab : activeTab}
         setActiveTab={setActiveTab}
         selectedProject={selectedProject}
@@ -360,11 +371,16 @@ function WorkspaceMain({
         showSplitLayoutControls={isPaneTabActive}
       />
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className={`flex min-h-0 min-w-[200px] flex-col overflow-hidden ${editorExpanded ? 'hidden' : ''} flex-1`}>
+      <div className="flex min-h-0 flex-1 overflow-hidden md:pb-3 md:pl-1 md:pr-3">
+        <div className={cn(
+          'flex min-h-0 min-w-[200px] flex-1 flex-col overflow-hidden',
+          editorExpanded && 'hidden',
+          !isPaneTabActive && 'kvn-panel rounded-t-[18px] border-t border-border md:rounded-[18px] md:border',
+        )}>
           <WorkspaceSplitView
             panes={splitLayout.panes}
             isVisible={isPaneTabActive}
+            getPaneStatus={getPaneStatus}
             onFocusPane={splitLayout.focusPane}
             onClosePane={splitLayout.closePane}
             onDropSession={splitLayout.dropSession}

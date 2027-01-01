@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Columns2, Grid2x2, Rows2, Square } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
+import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import type { AppTab, Project, ProjectSession, SplitLayoutMode, SplitPaneTab } from '@/shared/types';
@@ -10,6 +10,8 @@ import WorkspaceConnectionStatus from '@/modules/project-workspace/WorkspaceConn
 import WorkspaceTabs from '@/modules/project-workspace/WorkspaceTabs';
 
 type WorkspaceHeaderProps = {
+  /** Kvn: the open projects, at the start of the same bar. */
+  projectTabs: ReactNode;
   activeTab: AppTab;
   setActiveTab: Dispatch<SetStateAction<AppTab>>;
   selectedProject: Project;
@@ -40,6 +42,7 @@ const SPLIT_LAYOUT_OPTIONS: Array<{ layout: SplitLayoutMode; label: string; Icon
 
 /** Rendered by WorkspaceMain to show the workspace title and chat connection status alongside the scrollable tab bar. */
 export default function WorkspaceHeader({
+  projectTabs,
   activeTab,
   setActiveTab,
   shouldShowTasksTab,
@@ -116,13 +119,16 @@ export default function WorkspaceHeader({
   };
 
   return (
-    <header className="pwa-header-safe flex-shrink-0 border-b border-border/60 bg-background/95 px-3 py-1.5 backdrop-blur-sm sm:px-4 sm:py-2">
-      {/* Kvn: the project bar. Project tabs sit above it, and each session's title
-          and Chat/Shell/Files/Source Control live in the session bar below it. */}
-      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+    <header className={cn('pwa-header-safe flex-shrink-0 bg-background', isMobile ? 'px-2 pb-2' : 'pb-2.5 pl-1 pr-3 pt-3')}>
+      {/* Kvn: one bar. Open projects, then the project's views, then the chat layout. On a
+          phone the views get a row of their own. Each session's title and
+          Chat/Shell/Files/Source Control live in its own pane. */}
+      <div className={cn('flex min-w-0 items-center', isMobile ? 'flex-wrap gap-x-1 gap-y-1.5' : 'h-10 gap-3')}>
         {isMobile && <MobileMenuButton onMenuClick={onMenuClick} />}
 
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-0">{projectTabs}</div>
+
+        <div className={isMobile ? 'order-last w-full min-w-0' : 'min-w-0'}>
           <div className="relative w-fit max-w-full">
             {canScrollLeft && (
               <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-background via-background/90 to-transparent" />
@@ -182,7 +188,7 @@ export default function WorkspaceHeader({
           <div
             role="group"
             aria-label="Chat layout"
-            className="hidden flex-shrink-0 items-center gap-0.5 rounded-md border border-border/60 p-0.5 sm:flex"
+            className="hidden flex-shrink-0 items-center gap-0.5 border-l border-input pl-3 sm:flex"
           >
             {SPLIT_LAYOUT_OPTIONS.map(({ layout, label, Icon }) => (
               <button
@@ -193,13 +199,13 @@ export default function WorkspaceHeader({
                 title={label}
                 onClick={() => onSplitLayoutChange(layout)}
                 className={cn(
-                  'flex h-6 w-6 items-center justify-center rounded transition-colors',
+                  'flex h-[30px] w-[30px] items-center justify-center rounded-[9px] transition-colors',
                   splitLayout === layout
                     ? 'bg-accent text-foreground'
                     : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
                 )}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className="h-4 w-4" />
               </button>
             ))}
           </div>
