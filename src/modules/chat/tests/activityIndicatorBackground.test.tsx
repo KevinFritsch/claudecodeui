@@ -5,14 +5,14 @@ import React from 'react';
 import { test, vi } from 'vitest';
 
 import '@/modules/i18n';
-import ActivityIndicator from '@/modules/chat/composer/ActivityIndicator';
+import ActivityIndicator from '@/modules/chat/composer/KvnActivityIndicator';
 import type { BackgroundTaskSummary, SessionActivity } from '@/shared/types';
 
 /**
  * The pill above the composer used to vanish at the turn's `complete` even
  * when the CLI stayed open for the agents, workflows or commands the turn
  * launched. A background-only entry now keeps it up, named for the work and
- * in the purple of the workflow and agent cards — with no Stop, because
+ * by a quiet dot instead of the spinner — with no Stop, because
  * nothing is responding and the composer can send.
  */
 
@@ -42,7 +42,8 @@ test('a background-only session names its workflow, counts from its start and of
   assert.match(container.textContent ?? '', /Workflow frontend-architecture-audit/);
   assert.match(container.textContent ?? '', /1m 5s/, 'elapsed since the task started, not since the pill mounted');
   assert.equal(screen.queryByRole('button', { name: 'Stop' }), null);
-  assert.ok(container.querySelector('.bg-purple-500'), 'the dot is the cards\' purple, not the primary colour');
+  assert.equal(container.querySelectorAll('.kvn-dot-background').length, 1);
+  assert.equal(container.querySelectorAll('.kvn-spinner').length, 0, 'nothing is responding');
 });
 
 test('an agent and a command are named by what they were asked to do; several tasks by their count', () => {
@@ -73,7 +74,7 @@ test('an agent and a command are named by what they were asked to do; several ta
   assert.doesNotMatch(nested.container.textContent ?? '', /2 tasks/);
 });
 
-test('a response in flight still shows the Stop button and the primary dot', () => {
+test('a response in flight still shows the Stop button and the spinner', () => {
   const { container } = render(
     <ActivityIndicator
       activity={{ statusText: 'Thinking', canInterrupt: true, startedAt: Date.now() }}
@@ -82,6 +83,6 @@ test('a response in flight still shows the Stop button and the primary dot', () 
   );
 
   assert.ok(screen.getByRole('button', { name: 'Stop' }));
-  assert.ok(container.querySelector('.bg-primary'));
-  assert.equal(container.querySelector('.bg-purple-500'), null);
+  assert.equal(container.querySelectorAll('.kvn-spinner').length, 1);
+  assert.equal(container.querySelectorAll('.kvn-dot-background').length, 0);
 });

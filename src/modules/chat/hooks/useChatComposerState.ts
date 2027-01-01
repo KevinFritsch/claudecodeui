@@ -1209,6 +1209,17 @@ export function useChatComposerState({
     [pendingSteers, sessionKey],
   );
 
+  // Kvn: how far the files of each chat's message are, from the first byte until
+  // the message is out. By chat, so switching chats shows the right one.
+  const [uploads, setUploads] = useState<Record<string, number>>({});
+  const reportUpload = useCallback((scope: string | null, percent: number | null) => {
+    setUploads((previous) => {
+      const { [scope ?? '']: current, ...others } = previous;
+      if (percent === null) return current === undefined ? previous : others;
+      return { ...others, [scope ?? '']: percent };
+    });
+  }, []);
+
   const submitMessage = useCallback(
     async (
       event: FormEvent<HTMLFormElement> | MouseEvent | TouchEvent | KeyboardEvent<HTMLTextAreaElement>,
@@ -1283,7 +1294,12 @@ export function useChatComposerState({
         const queuedSessionKey = sessionKey;
         let uploadedAttachments: unknown[] = [];
         try {
-          uploadedAttachments = await uploadAttachmentFiles(currentAttachments, createSteerMessageId());
+          if (currentAttachments.length > 0) reportUpload(submittedScope, 0);
+          uploadedAttachments = await uploadAttachmentFiles(
+            currentAttachments,
+            createSteerMessageId(),
+            (percent) => reportUpload(submittedScope, percent),
+          );
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Unknown error';
           console.error('Queued file upload failed:', error);
@@ -1355,7 +1371,12 @@ export function useChatComposerState({
       let uploadedAttachments = previouslyUploadedAttachments;
       if (uploadedAttachments.length === 0 && currentAttachments.length > 0) {
         try {
-          uploadedAttachments = await uploadAttachmentFiles(currentAttachments, createSteerMessageId());
+          if (currentAttachments.length > 0) reportUpload(submittedScope, 0);
+          uploadedAttachments = await uploadAttachmentFiles(
+            currentAttachments,
+            createSteerMessageId(),
+            (percent) => reportUpload(submittedScope, percent),
+          );
         } catch (error) {
           const message = error instanceof Error ? error.message : 'Unknown error';
           console.error('File upload failed:', error);
@@ -1569,6 +1590,7 @@ export function useChatComposerState({
       steerIntoRunningTurn,
       supportsSteering,
       refuseUnresolvedRouteSession,
+      reportUpload,
       t,
     ],
   );
@@ -1597,9 +1619,10 @@ export function useChatComposerState({
         await submitMessage(event, queuedSubmission, submitOptions);
       } finally {
         submittingScopesRef.current.delete(scope);
+        reportUpload(scope, null);
       }
     },
-    [submitMessage],
+    [submitMessage, reportUpload],
   );
 
   // The send menu's entry point: side question never becomes a turn, so it never goes
@@ -2046,6 +2069,7 @@ export function useChatComposerState({
     selectFile,
     attachedFiles,
     setAttachedFiles,
+    uploadPercent: uploads[draftScope ?? ''] ?? null,
     attachmentRejections,
     dismissAttachmentRejections,
     getRootProps,

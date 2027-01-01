@@ -299,6 +299,7 @@ function ChatInterface({
     selectFile,
     attachedFiles,
     setAttachedFiles,
+    uploadPercent,
     attachmentRejections,
     dismissAttachmentRejections,
     getRootProps,
@@ -807,6 +808,7 @@ function ChatInterface({
           supportsSteering={supportsSteering}
           pendingSteers={pendingSteers}
           attachedFiles={attachedFiles}
+          uploadPercent={uploadPercent}
           onRemoveAttachment={(index) =>
             setAttachedFiles((previous) =>
               previous.filter((_, currentIndex) => currentIndex !== index),

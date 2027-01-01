@@ -27,8 +27,8 @@ import {
   PromptInputSubmit,
 } from '@/modules/chat/composer/PromptInput';
 import CommandMenu from '@/modules/chat/composer/CommandMenu';
-import ActivityIndicator from '@/modules/chat/composer/ActivityIndicator';
-import ComposerAttachment from '@/modules/chat/composer/ComposerAttachment';
+import ActivityIndicator from '@/modules/chat/composer/KvnActivityIndicator';
+import KvnComposerAttachments from '@/modules/chat/composer/KvnComposerAttachments';
 import AttachmentRejectionNotice from '@/modules/chat/composer/AttachmentRejectionNotice';
 import VoiceInputButton from '@/modules/chat/composer/VoiceInputButton';
 import PermissionRequestsBanner from '@/modules/chat/composer/PermissionRequestsBanner';
@@ -109,6 +109,8 @@ type ChatComposerProps = {
   /** Messages sent into the running turn that the agent has not read yet, each shown as a card above the composer until its echo lands in the transcript. */
   pendingSteers?: PendingSteer[];
   attachedFiles: File[];
+  /** Kvn: how much of the sent message's files has been uploaded; null or absent when nothing is. */
+  uploadPercent?: number | null;
   onRemoveAttachment: (index: number) => void;
   /** Files the latest attach attempt refused (too large, or past the count limit), listed in a notice above the chips. */
   attachmentRejections: AttachmentRejection[];
@@ -195,6 +197,7 @@ export default function ChatComposer({
   supportsSteering = false,
   pendingSteers = NO_PENDING_STEERS,
   attachedFiles,
+  uploadPercent = null,
   onRemoveAttachment,
   attachmentRejections,
   onDismissAttachmentRejections,
@@ -293,7 +296,6 @@ export default function ChatComposer({
 
   // Hide the thinking/status bar while any permission request is pending
   const hasPendingPermissions = pendingPermissionRequests.length > 0;
-  const hasActivityIndicator = Boolean(activity && !hasPendingPermissions);
 
   const hasQueuedDraft = Boolean(queuedDraft);
   const hasAnyInput = Boolean(input.trim() || attachedFiles.length > 0);
@@ -316,9 +318,9 @@ export default function ChatComposer({
         // The outer box is inset by the shell's horizontal padding so it matches the
         // shell's content box. The input below takes its percentage width from that
         // content box, so the tabs line up with the input's edges at every pane width.
-        <div className="pointer-events-none absolute inset-x-2 bottom-full z-10 translate-y-px bg-transparent sm:inset-x-4">
+        <div className="pointer-events-none absolute inset-x-2 bottom-full z-10 bg-transparent sm:inset-x-4">
           <div className="chat-content-width mx-auto">
-            <ActivityIndicator activity={activity} onAbort={onAbortSession} isInputFocused={isInputFocused} />
+            <ActivityIndicator activity={activity} onAbort={onAbortSession} />
           </div>
         </div>
       )}
@@ -434,10 +436,7 @@ export default function ChatComposer({
         <PromptInput
           onSubmit={onSubmit as (event: FormEvent<HTMLFormElement>) => void}
           status={isLoading ? 'streaming' : 'ready'}
-          className={[
-            isTextareaExpanded ? 'chat-input-expanded' : '',
-            hasActivityIndicator ? 'rounded-t-none' : '',
-          ].filter(Boolean).join(' ')}
+          className={isTextareaExpanded ? 'chat-input-expanded' : ''}
           {...getRootProps()}
         >
           {isDragActive && (
@@ -463,17 +462,11 @@ export default function ChatComposer({
                 onDismiss={onDismissAttachmentRejections}
               />
               {attachedFiles.length > 0 && (
-                <div className="rounded-xl bg-muted/40 p-2">
-                  <div className="flex flex-wrap gap-2">
-                    {attachedFiles.map((file, index) => (
-                      <ComposerAttachment
-                        key={`${file.name}-${file.lastModified}-${index}`}
-                        file={file}
-                        onRemove={() => onRemoveAttachment(index)}
-                      />
-                    ))}
-                  </div>
-                </div>
+                <KvnComposerAttachments
+                  files={attachedFiles}
+                  onRemove={onRemoveAttachment}
+                  uploadPercent={uploadPercent}
+                />
               )}
             </PromptInputHeader>
           )}
@@ -577,7 +570,7 @@ export default function ChatComposer({
               <KvnContextRing usage={tokenBudget} onClick={onShowTokenUsage} />
             </span>
 
-            {(isLoading || activity?.background) && hasAnyInput && !isRecording && !isTranscribing ? (
+            {(isLoading || activity?.background) && hasAnyInput && !isRecording && !isTranscribing && uploadPercent === null ? (
               // The caret-trigger menu only replaces the plain button when there is
               // something to send: an empty composer during a turn keeps the
               // one-tap ■ Stop below, and an empty composer during background
@@ -616,7 +609,7 @@ export default function ChatComposer({
                   // Transcribing shows the same spinner as a running turn, but it
                   // is not a turn: disable the button so a tap cannot reach
                   // `onAbortSession` and end an unrelated in-flight turn.
-                  isTranscribing
+                  isTranscribing || uploadPercent !== null
                     ? true
                     : isLoading
                       // With an empty composer this button is the one-tap Stop
@@ -632,7 +625,7 @@ export default function ChatComposer({
                 title={submitAriaLabel}
                 className="h-10 w-10 sm:h-10 sm:w-10"
               >
-                {isTranscribing ? (
+                {isTranscribing || uploadPercent !== null ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
                 ) : undefined}
               </PromptInputSubmit>

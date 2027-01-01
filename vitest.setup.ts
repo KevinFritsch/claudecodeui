@@ -1,5 +1,5 @@
 import { cleanup } from '@testing-library/react';
-import { afterEach } from 'vitest';
+import { afterEach, vi } from 'vitest';
 
 // Auto-cleanup only self-registers when vitest globals are enabled, and they are
 // not. Without this, a hook rendered in one test stays mounted — with its timers
@@ -21,3 +21,9 @@ if (typeof window.matchMedia !== 'function') {
     dispatchEvent: () => false,
   })) as typeof window.matchMedia;
 }
+
+// Uploads that report progress go out through XMLHttpRequest. Tests stub `fetch`,
+// so send them there; kvnUploadProgress.test.tsx covers the real helper.
+vi.mock('@/shared/kvnUploadFetch', () => ({
+  kvnUploadFetch: (url: string, options: RequestInit) => fetch(url, options),
+}));

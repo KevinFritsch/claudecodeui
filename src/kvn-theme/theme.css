@@ -176,7 +176,12 @@ pre,
   backdrop-filter: none;
 }
 [data-slot='prompt-input']:focus-within { border-color: hsl(var(--kvn-line-strong)); }
-[data-slot='prompt-input'].rounded-t-none { border-top-left-radius: 0; }
+/* Queued and steered messages wait above it as cards of the same family. */
+.chat-composer-shell .settings-content-enter.rounded-t-none {
+  border: 1px solid hsl(var(--border));
+  border-radius: 14px;
+  background-color: hsl(var(--kvn-field));
+}
 [data-slot='prompt-input-footer'] { border-top: 0; padding: 4px 10px 10px; }
 
 /* Its menus are plain text buttons; only "no approvals" keeps a warning colour. */
@@ -288,3 +293,7 @@ input[type='checkbox'],
 .dark .diff-code .token.property, .dark .diff-code .token.tag, .dark .diff-code .token.selector { color: #f07178; }
 .dark .diff-code .token.attr-name, .dark .diff-code .token.parameter { color: #ffcb6b; }
 .dark .diff-code .token.decorator, .dark .diff-code .token.annotation { color: #82aaff; }
+
+/* Images in sent messages: a clear edge, as dark screenshots melt into the dark panel. */
+button:has(> img.cursor-zoom-in.h-28) { border-color: hsl(var(--foreground) / 0.25); }
+button > img.cursor-zoom-in.h-28:hover { transform: none; }

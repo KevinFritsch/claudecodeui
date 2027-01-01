@@ -3,6 +3,7 @@ import {
   getStoredAuthToken,
   storeAuthToken,
 } from '@/shared/authToken';
+import { kvnUploadFetch } from '@/shared/kvnUploadFetch';
 import { IS_PLATFORM } from '@/shared/utils';
 import { reportSignInRequired, SIGN_IN_REQUIRED_HEADER } from '@/shared/signInRequired';
 import { readVoiceConfig, voiceConfigHeaders } from '@/shared/voiceConfig';
@@ -11,12 +12,14 @@ import { readVoiceConfig, voiceConfigHeaders } from '@/shared/voiceConfig';
 // defaults below can be merged with a caller's headers by spreading.
 export type ApiRequestOptions = Omit<RequestInit, 'headers'> & {
   headers?: Record<string, string>;
+  /** Kvn: called with the percentage of the body sent so far. */
+  onUploadProgress?: (percent: number) => void;
 };
 
 // Utility function for authenticated API calls
 export const authenticatedFetch = (
   url: string,
-  options: ApiRequestOptions = {},
+  { onUploadProgress, ...options }: ApiRequestOptions = {},
 ): Promise<Response> => {
   const token = getStoredAuthToken();
 
@@ -31,7 +34,11 @@ export const authenticatedFetch = (
     defaultHeaders['Authorization'] = `Bearer ${token}`;
   }
 
-  return fetch(url, {
+  const send = onUploadProgress
+    ? (target: string, init: ApiRequestOptions) => kvnUploadFetch(target, init, onUploadProgress)
+    : fetch;
+
+  return send(url, {
     ...options,
     // Every response here can carry X-Refreshed-Token or X-Auth-Error, and a
     // served-from-cache response replays the headers it was stored with. Those
@@ -574,11 +581,12 @@ export const api = {
 
   // Chat attachments, stored globally under ~/.cloudcli/assets
   assets: {
-    uploadFiles: (formData: FormData, requestId?: string) =>
+    uploadFiles: (formData: FormData, requestId?: string, onUploadProgress?: (percent: number) => void) =>
       authenticatedFetch('/api/assets/files', {
         method: 'POST',
         headers: requestId ? { 'X-Upload-Request-ID': requestId } : {},
         body: formData,
+        onUploadProgress,
       }),
     file: (storedName: string) => get(`/api/assets/files/${encodeURIComponent(storedName)}`),
     image: (filename: string, options: ApiRequestOptions = {}) =>
